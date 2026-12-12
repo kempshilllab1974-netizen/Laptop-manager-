@@ -1,0 +1,3262 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="pageTitle">Laptop Manager Pro</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+  body {
+    background-color: #0b0f19;
+    background-image: linear-gradient(to bottom, rgba(11, 15, 25, 0.78), rgba(11, 15, 25, 0.88)), url('assets/dashboard-bg.png');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    color: #f8fafc;
+    font-family: system-ui;
+  }
+  .ret-cond { background:#0b0f19; border-color:#334155; color:#cbd5e1; }
+  .ret-cond.active[data-cond="Good"] { background:rgba(16,185,129,.15); border-color:#10b981; color:#6ee7b7; }
+  .ret-cond.active[data-cond="Fair"] { background:rgba(245,158,11,.15); border-color:#f59e0b; color:#fcd34d; }
+  .ret-cond.active[data-cond="Damaged"] { background:rgba(239,68,68,.15); border-color:#ef4444; color:#fca5a5; }
+
+  /* Printable report */
+  .report-paper { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; line-height: 1.4; }
+  .report-paper h1 { font-size: 22px; font-weight: 800; }
+  .report-paper h2 { font-size: 14px; font-weight: 700; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #0f172a; break-after: avoid; }
+  .report-paper .rp-muted { color: #64748b; }
+  .report-paper table { width: 100%; border-collapse: collapse; }
+  .report-paper th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #475569; border-bottom: 1px solid #cbd5e1; padding: 5px 6px; }
+  .report-paper td { border-bottom: 1px solid #e2e8f0; padding: 5px 6px; vertical-align: top; }
+  .report-paper tr { break-inside: avoid; }
+  .report-paper thead { display: table-header-group; }
+  .report-paper .rp-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  .report-paper .rp-tag { display: inline-block; padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; border: 1px solid; white-space: nowrap; }
+  .rp-ok { color:#047857; border-color:#6ee7b7; background:#ecfdf5; }
+  .rp-warn { color:#b45309; border-color:#fcd34d; background:#fffbeb; }
+  .rp-bad { color:#b91c1c; border-color:#fca5a5; background:#fef2f2; }
+  .rp-info { color:#1d4ed8; border-color:#93c5fd; background:#eff6ff; }
+  .rp-neutral { color:#475569; border-color:#cbd5e1; background:#f8fafc; }
+  .report-paper .rp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+  .report-paper .rp-stat { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
+  .report-paper .rp-stat b { display: block; font-size: 22px; font-weight: 800; line-height: 1.1; }
+  .report-paper .rp-stat span { font-size: 10px; color: #475569; text-transform: uppercase; letter-spacing: .04em; }
+  .report-paper .rp-photo { width: 72px; height: 54px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; background:#f1f5f9; }
+  .report-paper .rp-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; break-inside: avoid; }
+  .report-paper .rp-sign div { border-top: 1px solid #0f172a; padding-top: 4px; font-size: 11px; color: #475569; }
+  @media (max-width: 640px) { .report-paper .rp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body.print-report { background: #fff !important; }
+    body.print-report > *:not(#reportModal) { display: none !important; }
+    body.print-report #reportModal { position: static !important; display: block !important; background: none !important; padding: 0 !important; overflow: visible !important; }
+    body.print-report #reportModal > div { max-width: none !important; }
+    body.print-report .report-toolbar { display: none !important; }
+    body.print-report .report-paper { box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+    .report-paper .rp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    body.print-monthly { background: #fff !important; }
+    body.print-monthly > *:not(#monthlyReportModal) { display: none !important; }
+    body.print-monthly #monthlyReportModal { position: static !important; display: block !important; background: none !important; padding: 0 !important; }
+    body.print-monthly #monthlyReportModal > div { max-width: none !important; max-height: none !important; overflow: visible !important; }
+    body.print-monthly .mr-toolbar { display: none !important; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head><body class="min-h-screen flex flex-col">
+<div id="loginScreen" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0b0f19] overflow-hidden">
+  <!-- Background Image with Overlay -->
+  <div class="absolute inset-0 bg-cover bg-center bg-no-repeat transition-all duration-700" style="background-image: url('assets/login-bg.png');"></div>
+  <div class="absolute inset-0 bg-gradient-to-b from-[#0b0f19]/75 via-[#0b0f19]/70 to-[#0b0f19]/85 backdrop-blur-[2px]"></div>
+
+  <!-- Sign In Card -->
+  <div class="relative z-10 bg-[#131b2e]/90 backdrop-blur-xl border border-slate-700/60 shadow-2xl rounded-2xl w-full max-w-sm p-8 transition-all">
+    <div class="text-center mb-6">
+      <div class="p-3 bg-blue-600/20 text-blue-400 rounded-xl w-12 h-12 mx-auto flex items-center justify-center mb-3 ring-1 ring-blue-500/30 shadow-inner">
+        <i class="fa-solid fa-laptop text-lg"></i>
+      </div>
+      <h1 id="loginAppName" class="font-bold text-xl tracking-tight text-white">Laptop Manager Pro</h1>
+      <p id="loginSubtitle" class="text-xs text-slate-300 font-medium mt-1">Device check-out for schools &amp; organizations</p>
+    </div>
+    <div class="flex p-1 mb-4 bg-[#0b0f19]/80 border border-slate-800 rounded-lg text-xs font-semibold">
+      <button type="button" id="authTabSignIn" onclick="setAuthMode('signin')" class="flex-1 py-1.5 rounded-md transition">Sign In</button>
+      <button type="button" id="authTabSignUp" onclick="setAuthMode('signup')" class="flex-1 py-1.5 rounded-md transition">Create Account</button>
+    </div>
+    <div class="space-y-3">
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="Email" class="w-full px-3 py-2.5 bg-[#0b0f19]/90 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-3 py-2.5 bg-[#0b0f19]/90 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
+      <input id="loginPassword2" type="password" autocomplete="new-password" placeholder="Confirm password" onkeydown="if(event.key==='Enter') handleLogin()" class="hidden w-full px-3 py-2.5 bg-[#0b0f19]/90 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
+      <button id="loginBtn" type="button" onclick="handleLogin()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-bold shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 transition">Sign In</button>
+      <button id="forgotBtn" type="button" onclick="handleForgotPassword()" class="w-full text-[11px] text-slate-400 hover:text-slate-200">Forgot password?</button>
+      <p id="loginError" class="text-xs text-red-400 text-center p-2 bg-red-500/10 border border-red-500/20 rounded hidden"></p>
+      <p id="loginSuccess" class="text-xs text-emerald-400 text-center hidden">Logging in...</p>
+    </div>
+    <p id="debugStatus" class="hidden"></p>
+  </div>
+</div>
+
+<!-- Organization onboarding (signed in, not yet a member of an organization) -->
+<div id="orgScreen" class="fixed inset-0 z-[90] hidden flex items-center justify-center p-4 bg-[#0b0f19] overflow-y-auto">
+  <div class="absolute inset-0 bg-cover bg-center bg-no-repeat" style="background-image: url('assets/login-bg.png');"></div>
+  <div class="absolute inset-0 bg-gradient-to-b from-[#0b0f19]/80 via-[#0b0f19]/75 to-[#0b0f19]/90 backdrop-blur-[2px]"></div>
+  <div class="relative z-10 w-full max-w-3xl my-8">
+    <div class="text-center mb-6">
+      <h1 class="font-bold text-xl text-white">Set up your organization</h1>
+      <p class="text-xs text-slate-300 mt-1">Signed in as <span id="orgScreenEmail" class="text-blue-300"></span>. Create a new school or organization, or join an existing one.</p>
+      <p id="orgScreenNotice" class="hidden text-xs text-amber-300 mt-2"></p>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="bg-[#131b2e]/90 backdrop-blur-xl border border-slate-700/60 rounded-2xl p-6 space-y-3">
+        <div class="flex items-center gap-2"><div class="p-2 bg-indigo-600/20 text-indigo-300 rounded-lg"><i class="fa-solid fa-school"></i></div><h2 class="font-semibold text-white text-sm">Create an organization</h2></div>
+        <p class="text-xs text-slate-400">You become its admin and can invite your staff.</p>
+        <input id="newOrgName" maxlength="80" placeholder="School or organization name" onkeydown="if(event.key==='Enter') handleCreateOrg()" class="w-full px-3 py-2.5 bg-[#0b0f19]/90 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+        <label id="legacyImportRow" class="hidden flex items-start gap-2 text-xs text-slate-300 p-2 rounded-lg bg-amber-500/5 border border-amber-500/20">
+          <input type="checkbox" id="legacyImportCheck" class="mt-0.5">
+          <span>Import the devices, labs and settings from the original single-school version of this app (<span id="legacyCount"></span>).</span>
+        </label>
+        <button id="createOrgBtn" type="button" onclick="handleCreateOrg()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-bold transition">Create organization</button>
+      </div>
+      <div class="bg-[#131b2e]/90 backdrop-blur-xl border border-slate-700/60 rounded-2xl p-6 space-y-3">
+        <div class="flex items-center gap-2"><div class="p-2 bg-emerald-600/20 text-emerald-300 rounded-lg"><i class="fa-solid fa-key"></i></div><h2 class="font-semibold text-white text-sm">Join with an invite code</h2></div>
+        <p class="text-xs text-slate-400">Ask an admin at your organization for its invite code. It is under Settings &rarr; Members.</p>
+        <input id="joinCode" maxlength="20" placeholder="e.g. 7KQ2-M9XA" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter') handleJoinOrg()" class="w-full px-3 py-2.5 bg-[#0b0f19]/90 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-400 tracking-widest font-mono focus:outline-none focus:border-emerald-500">
+        <button id="joinOrgBtn" type="button" onclick="handleJoinOrg()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-bold transition">Join organization</button>
+      </div>
+    </div>
+    <p id="orgError" class="hidden mt-4 text-xs text-red-400 text-center p-2 bg-red-500/10 border border-red-500/20 rounded"></p>
+    <div class="text-center mt-4"><button type="button" onclick="handleLogout()" class="text-xs text-slate-400 hover:text-white"><i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Sign out</button></div>
+  </div>
+</div>
+<header class="bg-[#131b2e]/90 backdrop-blur-md border-b border-[#1e293b] px-6 py-4 flex flex-wrap justify-between items-center gap-4 sticky top-0 z-30 shadow-sm">
+<div class="flex items-center gap-3">
+  <div class="p-2.5 bg-blue-600/20 text-blue-400 rounded-xl ring-1 ring-blue-500/20"><i class="fa-solid fa-laptop"></i></div>
+  <div>
+    <div class="flex gap-3 items-center">
+      <div><h1 id="headerAppName" class="font-bold leading-tight">Laptop Manager Pro</h1><p id="headerOrgName" class="text-[10px] text-slate-500 leading-tight"></p></div>
+      <span id="roleBadge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700"></span>
+      <span id="syncBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">Connecting...</span>
+    </div>
+    <p id="headerStatsSubtitle" class="text-xs text-slate-400">Loading labs... <span id="userEmailDisplay" class="text-blue-400 ml-2"></span></p>
+  </div>
+</div>
+<div class="flex gap-2 items-center flex-wrap">
+  <button onclick="openAddLabModal()" class="admin-only px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm flex items-center gap-1.5 font-medium transition shadow-sm"><i class="fa-solid fa-plus"></i> Add Lab</button>
+  <button onclick="openGroupCheckoutModal()" class="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm flex items-center gap-1.5 font-medium transition shadow-sm"><i class="fa-solid fa-users"></i> Group Checkout</button>
+  <button onclick="openAddUnitModal()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm flex items-center gap-1.5 font-medium transition shadow-sm"><i class="fa-solid fa-laptop-medical"></i> Add Unit</button>
+  <button onclick="openMasterLedgerModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm text-slate-200 font-medium transition">Ledger</button>
+  <button onclick="openLogsModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm text-slate-200 font-medium transition flex items-center gap-1.5" title="Every checkout and return"><i class="fa-solid fa-clock-rotate-left"></i> Logs</button>
+  <button onclick="openMonthlyReportModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm text-slate-200 font-medium transition flex items-center gap-1.5" title="Monthly activity totals"><i class="fa-solid fa-calendar-days"></i> Monthly Report</button>
+  <button onclick="openReportModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm text-slate-200 font-medium transition flex items-center gap-1.5" title="Monthly report and damage log"><i class="fa-solid fa-file-lines"></i> Reports</button>
+  <button onclick="openSettingsModal()" class="admin-only px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm text-slate-200 font-medium transition flex items-center gap-1.5" title="Settings: labs, units, roles &amp; brands"><i class="fa-solid fa-gear"></i> Settings</button>
+  <button onclick="handleLogout()" class="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/20 rounded-lg text-sm font-medium transition">Logout</button>
+</div>
+</header>
+<main id="mainContent" class="p-6 max-w-[1600px] mx-auto space-y-6 flex-1 w-full opacity-20 pointer-events-none">
+<div id="labStatsContainer" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+  <!-- Dynamic Lab and Fleet Summary Cards -->
+</div>
+<div class="flex flex-col lg:flex-row gap-3 bg-[#131b2e]/90 backdrop-blur-md p-3 rounded-xl border border-[#1e293b]">
+  <div class="flex-1 flex gap-2">
+    <input type="text" id="searchInput" oninput="handleSearch()" placeholder="Filter by code, S/N, assignee, role, status..." class="flex-1 px-3 py-2 bg-[#0b0f19] border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:border-slate-700">
+    <select id="statusFilter" onchange="handleStatusFilter(this.value)" class="px-3 py-2 bg-[#0b0f19] border border-slate-800 rounded-lg text-xs text-slate-300 focus:outline-none">
+      <option value="ALL">All Statuses</option>
+      <option value="AVAILABLE">Available</option>
+      <option value="IN_USE">In Use</option>
+      <option value="MAINTENANCE">Maintenance</option>
+      <option value="OUT_OF_SERVICE">Out of Service</option>
+      <option value="STOLEN">Stolen</option>
+      <option value="DAMAGED">Damaged</option>
+    </select>
+  </div>
+  <div id="labTabsContainer" class="flex flex-wrap items-center gap-1.5">
+    <!-- Dynamic Lab Filter Tabs -->
+  </div>
+</div>
+<div id="activeGroupsContainer" class="hidden"></div>
+<div id="unitGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4"></div>
+</main>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col">
+    <div class="flex justify-between items-start p-6 pb-4">
+      <div>
+        <h3 class="font-bold text-base text-white flex items-center gap-2"><i class="fa-solid fa-gear text-slate-300"></i> Settings</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Manage labs, units, roles, brands and members. Changes sync live for everyone in your organization.</p>
+      </div>
+      <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white p-1 text-sm"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="px-6 flex gap-1 border-b border-slate-800" id="settingsTabs">
+      <button type="button" data-tab="general" onclick="setSettingsTab('general')" class="settings-tab px-3 py-2 text-xs font-semibold border-b-2 -mb-px"><i class="fa-solid fa-sliders mr-1"></i> General</button>
+      <button type="button" data-tab="labs" onclick="setSettingsTab('labs')" class="settings-tab px-3 py-2 text-xs font-semibold border-b-2 -mb-px"><i class="fa-solid fa-door-open mr-1"></i> Labs</button>
+      <button type="button" data-tab="units" onclick="setSettingsTab('units')" class="settings-tab px-3 py-2 text-xs font-semibold border-b-2 -mb-px"><i class="fa-solid fa-laptop mr-1"></i> Units</button>
+      <button type="button" data-tab="roles" onclick="setSettingsTab('roles')" class="settings-tab px-3 py-2 text-xs font-semibold border-b-2 -mb-px"><i class="fa-solid fa-id-badge mr-1"></i> Roles</button>
+      <button type="button" data-tab="brands" onclick="setSettingsTab('brands')" class="settings-tab px-3 py-2 text-xs font-semibold border-b-2 -mb-px"><i class="fa-solid fa-tags mr-1"></i> Brands</button>
+      <button type="button" data-tab="members" onclick="setSettingsTab('members')" class="settings-tab px-3 py-2 text-xs font-semibold border-b-2 -mb-px"><i class="fa-solid fa-user-group mr-1"></i> Members</button>
+    </div>
+    <div class="p-6 overflow-y-auto flex-1">
+
+      <!-- General tab -->
+      <div id="settingsPanel-general" class="settings-panel space-y-4 hidden">
+        <div class="p-4 bg-[#0b0f19] border border-slate-800 rounded-lg space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Program Name <span class="text-red-400">*</span></label>
+            <input id="settingsAppName" maxlength="60" oninput="updateBrandingPreview()" placeholder="e.g. Laptop Manager Pro" class="w-full px-3 py-2 bg-[#131b2e] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Organization / School Name</label>
+            <input id="settingsOrgName" maxlength="80" oninput="updateBrandingPreview()" placeholder="e.g. Riverside Academy" class="w-full px-3 py-2 bg-[#131b2e] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div class="p-3 rounded-lg border border-slate-800 bg-[#131b2e]">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Preview</p>
+            <div class="flex items-center gap-3">
+              <div class="p-2.5 bg-blue-600/20 text-blue-400 rounded-xl ring-1 ring-blue-500/20"><i class="fa-solid fa-laptop"></i></div>
+              <div>
+                <p id="brandPreviewApp" class="font-bold text-white leading-tight"></p>
+                <p id="brandPreviewOrg" class="text-[10px] text-slate-500 leading-tight"></p>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-between gap-2">
+            <button type="button" onclick="resetBranding()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-300">Restore defaults</button>
+            <button type="button" id="saveBrandingBtn" onclick="saveBranding()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium"><i class="fa-solid fa-check"></i> Save</button>
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-500">The names appear in the header and the browser tab for everyone in your organization.</p>
+      </div>
+
+      <!-- Labs tab -->
+      <div id="settingsPanel-labs" class="settings-panel space-y-4 hidden">
+        <div class="flex flex-wrap gap-2 p-3 bg-[#0b0f19] border border-slate-800 rounded-lg">
+          <input id="settingsNewLab" placeholder="New lab name e.g. Lab 18" onkeydown="if(event.key==='Enter') settingsAddLab()" class="flex-1 min-w-[180px] px-3 py-2 bg-[#131b2e] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500">
+          <button type="button" onclick="settingsAddLab()" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium"><i class="fa-solid fa-plus"></i> Add Lab</button>
+          <button type="button" onclick="openAddLabModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm text-slate-200" title="Create a lab and pre-populate its units">Add with units...</button>
+        </div>
+        <div id="settingsLabsList" class="space-y-1.5"></div>
+        <p class="text-[10px] text-slate-500">Renaming a lab moves all of its units to the new name. A lab can only be deleted once it has no units.</p>
+      </div>
+
+      <!-- Units tab -->
+      <div id="settingsPanel-units" class="settings-panel space-y-4 hidden">
+        <div class="p-3 bg-[#0b0f19] border border-slate-800 rounded-lg space-y-3">
+          <p class="text-xs font-semibold text-slate-200">Add units in bulk</p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <div class="col-span-2 sm:col-span-1 lg:col-span-1">
+              <label class="block text-[11px] text-slate-400 mb-1">Lab</label>
+              <select id="bulkLab" onchange="suggestBulkPrefix()" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Code prefix</label>
+              <input id="bulkPrefix" placeholder="e.g. L18-" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Start at #</label>
+              <input id="bulkStart" type="number" min="1" value="1" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">How many</label>
+              <input id="bulkCount" type="number" min="1" max="200" value="10" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Brand</label>
+              <select id="bulkBrand" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Specs</label>
+              <input id="bulkSpecs" value="14 inch" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="bulkPreview" class="text-[11px] text-slate-400"></p>
+            <button type="button" id="bulkAddBtn" onclick="settingsBulkAddUnits()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium"><i class="fa-solid fa-laptop-medical"></i> Create Units</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center">
+          <select id="settingsUnitLabFilter" onchange="renderSettingsUnits()" class="px-2.5 py-1.5 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white"></select>
+          <input id="settingsUnitSearch" oninput="renderSettingsUnits()" placeholder="Search code, S/N, brand..." class="flex-1 min-w-[160px] px-3 py-1.5 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white">
+          <span id="settingsUnitCount" class="text-[11px] text-slate-400"></span>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center p-2 bg-[#0b0f19] border border-slate-800 rounded-lg">
+          <span class="text-[11px] text-slate-400"><span id="settingsUnitSelCount" class="font-bold text-white">0</span> selected</span>
+          <select id="settingsMoveLab" class="px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white"></select>
+          <button type="button" onclick="settingsMoveSelected()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200">Move to lab</button>
+          <button type="button" onclick="settingsDeleteSelected()" class="px-2.5 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-500/20 rounded-lg text-xs text-red-400 ml-auto">Delete selected</button>
+        </div>
+        <div class="border border-slate-800 rounded-lg overflow-hidden">
+          <table class="w-full text-xs">
+            <thead class="bg-[#0b0f19] text-slate-400 text-left">
+              <tr>
+                <th class="p-2 w-8"><input type="checkbox" id="settingsUnitSelectAll" onchange="settingsToggleAllUnits(this.checked)"></th>
+                <th class="p-2">Code</th><th class="p-2">S/N</th><th class="p-2">Lab</th><th class="p-2">Brand / Specs</th><th class="p-2">Status</th><th class="p-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="settingsUnitsBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Roles tab -->
+      <div id="settingsPanel-roles" class="settings-panel space-y-4 hidden">
+        <div class="flex gap-2 p-3 bg-[#0b0f19] border border-slate-800 rounded-lg">
+          <input id="settingsNewRole" placeholder="New role e.g. Admin, Visitor, Parent" onkeydown="if(event.key==='Enter') settingsAddItem('roles')" class="flex-1 px-3 py-2 bg-[#131b2e] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500">
+          <button type="button" onclick="settingsAddItem('roles')" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium"><i class="fa-solid fa-plus"></i> Add Role</button>
+        </div>
+        <div id="settingsRolesList" class="space-y-1.5"></div>
+        <p class="text-[10px] text-slate-500">Roles appear in the Check Out, Group Checkout and Edit Unit forms. Renaming a role also updates devices currently assigned to it.</p>
+      </div>
+
+      <!-- Brands tab -->
+      <div id="settingsPanel-brands" class="settings-panel space-y-4 hidden">
+        <div class="flex gap-2 p-3 bg-[#0b0f19] border border-slate-800 rounded-lg">
+          <input id="settingsNewBrand" placeholder="New brand e.g. MICROSOFT" onkeydown="if(event.key==='Enter') settingsAddItem('brands')" class="flex-1 px-3 py-2 bg-[#131b2e] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500">
+          <button type="button" onclick="settingsAddItem('brands')" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium"><i class="fa-solid fa-plus"></i> Add Brand</button>
+        </div>
+        <div id="settingsBrandsList" class="space-y-1.5"></div>
+        <p class="text-[10px] text-slate-500">Brands appear in the unit form. Renaming a brand also updates every unit using it.</p>
+      </div>
+      <!-- Members tab -->
+      <div id="settingsPanel-members" class="settings-panel space-y-4 hidden">
+        <div class="p-4 bg-[#0b0f19] border border-slate-800 rounded-lg space-y-2">
+          <p class="text-xs font-semibold text-slate-200">Invite code</p>
+          <p class="text-[11px] text-slate-400">Share this code with staff. They create an account, choose <b>Join with an invite code</b> and enter it. New members join as Staff.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="inviteCodeDisplay" class="px-3 py-2 rounded-lg bg-[#131b2e] border border-slate-700 font-mono tracking-widest text-sm text-white">&mdash;</span>
+            <button type="button" onclick="copyInviteCode()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200"><i class="fa-regular fa-copy"></i> Copy</button>
+            <button type="button" onclick="regenerateInviteCode()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200"><i class="fa-solid fa-rotate"></i> New code</button>
+            <button type="button" onclick="disableInviteCode()" class="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 border border-red-500/20 rounded-lg text-xs text-red-400"><i class="fa-solid fa-ban"></i> Turn off</button>
+          </div>
+        </div>
+        <div id="settingsMembersList" class="space-y-1.5"></div>
+        <p class="text-[10px] text-slate-500"><b>Admins</b> manage settings, labs and members. <b>Staff</b> check devices in and out, run group checkouts and add or edit units.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Checkout Modal -->
+<div id="checkoutModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-md p-6">
+    <h3 class="font-bold mb-2">Check Out</h3>
+    <p id="checkoutUnitCode" class="text-xs text-slate-400 mb-4"></p>
+    <div class="space-y-3">
+      <input id="checkoutUser" placeholder="Assignee Name" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white">
+      <select id="checkoutRole" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white"></select>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeCheckoutModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm text-slate-300">Cancel</button>
+        <button type="button" onclick="handleCheckoutSubmit()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Group Checkout Modal -->
+<div id="groupModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-3xl p-6 max-h-[92vh] flex flex-col">
+    <div class="flex justify-between items-start mb-4">
+      <div>
+        <h3 class="font-bold text-base text-white flex items-center gap-2"><i class="fa-solid fa-users text-blue-400"></i> Group Checkout</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Log several devices to one class, club or group in a single step.</p>
+      </div>
+      <button onclick="closeGroupCheckoutModal()" class="text-slate-400 hover:text-white p-1 text-sm"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Group Name <span class="text-red-400">*</span></label>
+        <input id="groupName" list="groupNameSuggestions" placeholder="e.g. Year 9 Science, Robotics Club" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500">
+        <datalist id="groupNameSuggestions"></datalist>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Responsible Person</label>
+        <input id="groupLeader" placeholder="e.g. Mr. Smith" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Role</label>
+        <select id="groupRole" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white"></select>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 p-3 bg-[#0b0f19] border border-slate-800 rounded-lg mb-3">
+      <select id="groupLabFilter" onchange="renderGroupUnitPicker()" class="px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white"></select>
+      <div class="flex items-center gap-1.5">
+        <span class="text-xs text-slate-400">Pick first</span>
+        <input id="groupQuickCount" type="number" min="1" value="10" class="w-16 px-2 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+        <button type="button" onclick="groupQuickPick()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200">Pick</button>
+      </div>
+      <div class="flex items-center gap-1.5 ml-auto">
+        <button type="button" onclick="groupSelectAllVisible(true)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200">Select all shown</button>
+        <button type="button" onclick="groupSelectAllVisible(false)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200">Clear</button>
+      </div>
+    </div>
+
+    <div id="groupUnitPicker" class="flex-1 overflow-y-auto min-h-[160px] grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 content-start pr-1"></div>
+
+    <div class="flex flex-wrap justify-between items-center gap-2 pt-4 mt-3 border-t border-slate-800">
+      <p class="text-xs text-slate-400"><span id="groupSelectedCount" class="text-lg font-black text-blue-400">0</span> devices selected</p>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeGroupCheckoutModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm text-slate-300">Cancel</button>
+        <button type="button" id="groupSubmitBtn" onclick="handleGroupCheckoutSubmit()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium flex items-center gap-1.5"><i class="fa-solid fa-check"></i> Check Out to Group</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Unit Modal -->
+<div id="unitModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center mb-4">
+      <h3 id="unitModalTitle" class="font-bold text-base text-white">Add / Edit Unit</h3>
+      <button onclick="closeUnitModal()" class="text-slate-400 hover:text-white p-1 text-sm"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="space-y-3">
+      <input type="hidden" id="editUnitId">
+      
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Unit Code <span class="text-red-400">*</span></label>
+        <input id="unitCode" placeholder="Code e.g. L16-28" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white">
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1 flex justify-between">
+          <span>Serial Number (S/N)</span>
+          <span class="text-[10px] text-slate-500">Optional / Barcode</span>
+        </label>
+        <div class="relative">
+          <input id="unitSerial" placeholder="e.g. 5CD2348ABC" class="w-full pl-3 pr-8 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white font-mono uppercase tracking-wider placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus:border-indigo-500">
+          <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-500">
+            <i class="fa-solid fa-barcode text-xs"></i>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1">Status <span class="text-indigo-400">*</span></label>
+        <select id="unitStatus" onchange="handleUnitModalStatusChange(this.value)" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white font-medium">
+          <option value="AVAILABLE">AVAILABLE</option>
+          <option value="IN_USE">IN USE</option>
+          <option value="MAINTENANCE">MAINTENANCE</option>
+          <option value="OUT_OF_SERVICE">OUT OF SERVICE</option>
+          <option value="STOLEN">STOLEN</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Assigned Lab</label>
+        <select id="unitLab" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white">
+          <!-- Dynamically populated labs -->
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Brand</label>
+          <select id="unitBrand" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white"></select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Specs</label>
+          <input id="unitSpecs" placeholder="Specs e.g. 14 inch" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white">
+        </div>
+      </div>
+
+      <div id="unitAssigneeContainer" class="p-3 bg-[#0b0f19] border border-slate-800 rounded-lg space-y-2">
+        <label class="block text-xs font-medium text-slate-300">Assignee / Remarks (Optional)</label>
+        <input id="unitUser" placeholder="Assignee Name or Remarks" class="w-full px-3 py-1.5 bg-[#131b2e] border border-slate-700 rounded text-xs text-white">
+        <select id="unitRole" class="w-full px-3 py-1.5 bg-[#131b2e] border border-slate-700 rounded text-xs text-white"></select>
+      </div>
+
+      <div class="p-3 bg-[#0b0f19] border border-slate-800 rounded-lg space-y-2">
+        <label class="block text-xs font-medium text-slate-300 flex items-center gap-1.5"><i class="fa-solid fa-camera text-slate-500"></i> Condition</label>
+        <select id="unitCondition" class="w-full px-3 py-1.5 bg-[#131b2e] border border-slate-700 rounded text-xs text-white">
+          <option value="">Not recorded</option>
+          <option value="Good">Good</option>
+          <option value="Fair">Fair (minor wear)</option>
+          <option value="Damaged">Damaged</option>
+        </select>
+        <textarea id="unitIssueNote" rows="2" placeholder="Damage / repair note (logged to the damage &amp; maintenance log)" class="w-full px-3 py-1.5 bg-[#131b2e] border border-slate-700 rounded text-xs text-white"></textarea>
+        <div class="flex items-center gap-3">
+          <div id="unitPhotoPreview" class="w-24 h-16 rounded border border-slate-700 bg-[#131b2e] flex items-center justify-center text-[10px] text-slate-500 overflow-hidden shrink-0">No photo</div>
+          <div class="flex-1 min-w-0">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-xs text-slate-200 cursor-pointer">
+              <i class="fa-solid fa-camera"></i> <span id="unitPhotoBtnLabel">Add photo</span>
+              <input id="unitPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleUnitPhotoChosen(this)">
+            </label>
+            <p id="unitPhotoInfo" class="text-[10px] text-slate-500 mt-1 truncate"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-between pt-3">
+        <button type="button" id="deleteUnitBtn" onclick="handleDeleteUnit()" class="hidden px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-xs transition">Delete</button>
+        <div class="flex gap-2 ml-auto">
+          <button type="button" onclick="closeUnitModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm text-slate-300 transition">Cancel</button>
+          <button type="button" onclick="handleUnitFormSubmit()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-lg text-sm transition">Save Unit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add New Lab Modal -->
+<div id="addLabModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center mb-4">
+      <div>
+        <h3 class="font-bold text-base text-white flex items-center gap-2">
+          <i class="fa-solid fa-door-open text-indigo-400"></i> Add New Lab
+        </h3>
+        <p class="text-xs text-slate-400 mt-0.5">Create a new lab section like Lab 16, Lab 17, or Tablet Lab</p>
+      </div>
+      <button onclick="closeAddLabModal()" class="text-slate-400 hover:text-white p-1 text-sm"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form id="addLabForm" onsubmit="event.preventDefault(); handleAddLabSubmit();" class="space-y-4">
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Lab Name <span class="text-red-400">*</span></label>
+        <input id="newLabName" required oninput="autoSuggestLabPrefix()" placeholder="e.g. Lab 18, Tablet Lab 2, Science Lab" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <!-- Optional Batch Unit Creation -->
+      <div class="bg-[#0b0f19] border border-slate-800 rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-200">
+            <input type="checkbox" id="prepopulateUnitsCheck" onchange="togglePrepopulateFields()" class="rounded border-slate-700 text-indigo-600 focus:ring-0">
+            <span>Pre-populate initial units for this lab</span>
+          </label>
+          <span class="text-[10px] text-slate-400">Optional</span>
+        </div>
+        
+        <div id="prepopulateFields" class="hidden space-y-3 pt-2 border-t border-slate-800">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Number of Units</label>
+              <input type="number" id="newLabUnitCount" min="1" max="100" value="20" placeholder="e.g. 20" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Unit Code Prefix</label>
+              <input type="text" id="newLabUnitPrefix" placeholder="e.g. L18- or TAB2-" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Device Brand</label>
+              <input type="text" id="newLabBrand" value="HP" placeholder="e.g. HP, LENOVO, SAMSUNG" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Device Specs</label>
+              <input type="text" id="newLabSpecs" value="14 inch" placeholder="e.g. 14 inch, Tablet" class="w-full px-2.5 py-1.5 bg-[#131b2e] border border-slate-700 rounded-lg text-xs text-white">
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-400">Initial units will be created as AVAILABLE and automatically linked to this lab.</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeAddLabModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm">Cancel</button>
+        <button type="submit" id="submitLabBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-lg text-sm flex items-center gap-1.5">
+          <i class="fa-solid fa-check"></i> Save Lab
+        </button>
+      </div>
+    </form>
+
+    <!-- Manage Existing Labs -->
+    <div class="mt-6 pt-4 border-t border-slate-800">
+      <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Existing Labs</h4>
+      <div id="existingLabsList" class="space-y-1.5 max-h-48 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Master Ledger Modal -->
+<div id="masterLedgerModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-4xl p-6 max-h-[80vh] overflow-auto">
+    <div class="flex justify-between items-center mb-4">
+      <h3 id="masterLedgerTitle" class="font-bold text-base">Master Ledger</h3>
+      <button onclick="closeMasterLedgerModal()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded">Close</button>
+    </div>
+    <div id="masterLedgerContent"></div>
+  </div>
+</div>
+
+<!-- Return Modal -->
+<div id="returnModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-md p-6">
+    <h3 class="font-bold mb-1">Return Device</h3>
+    <p id="returnUnitInfo" class="text-xs text-slate-400 mb-4"></p>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Condition on return</label>
+        <div class="grid grid-cols-3 gap-2" id="returnConditionGroup">
+          <button type="button" data-cond="Good" onclick="setReturnCondition('Good')" class="ret-cond py-2 rounded-lg border text-xs font-medium">Good</button>
+          <button type="button" data-cond="Fair" onclick="setReturnCondition('Fair')" class="ret-cond py-2 rounded-lg border text-xs font-medium">Minor wear</button>
+          <button type="button" data-cond="Damaged" onclick="setReturnCondition('Damaged')" class="ret-cond py-2 rounded-lg border text-xs font-medium">Damaged</button>
+        </div>
+      </div>
+      <textarea id="returnNote" rows="2" placeholder="Note (e.g. cracked hinge, missing charger)" class="w-full px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-sm text-white"></textarea>
+      <div id="returnDamageExtras" class="hidden space-y-2 p-3 bg-red-500/5 border border-red-500/20 rounded-lg">
+        <label class="flex items-center gap-2 text-xs text-slate-300"><input id="returnToMaintenance" type="checkbox" checked class="accent-amber-500"> Send unit to Maintenance</label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-xs text-slate-200 cursor-pointer">
+          <i class="fa-solid fa-camera"></i> <span id="returnPhotoLabel">Add damage photo</span>
+          <input id="returnPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleReturnPhotoChosen(this)">
+        </label>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeReturnModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm text-slate-300">Cancel</button>
+        <button type="button" id="returnSubmitBtn" onclick="handleReturnSubmit()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium">Confirm Return</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Logs Modal -->
+<div id="logsModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-5xl p-6 max-h-[85vh] overflow-auto">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+      <div><h3 class="font-bold text-base text-white">Activity Logs</h3><p class="text-xs text-slate-400">Every checkout and return, newest first. Saved in your organization so it survives refresh.</p></div>
+      <div class="flex gap-2"><button onclick="exportLogsCSV()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-xs text-slate-200">Export CSV</button><button onclick="closeLogsModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded">Close</button></div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-3">
+      <input id="logsSearch" oninput="renderLogs()" placeholder="Search code, S/N, person, group, lab..." class="px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500">
+      <select id="logsType" onchange="renderLogs()" class="px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white"><option value="ALL">All activity</option><option value="CHECKOUT">Checkouts only</option><option value="RETURN">Returns only</option><option value="GROUP_CHECKOUT">Group checkouts</option><option value="GROUP_RETURN">Group returns</option></select>
+      <input id="logsFrom" type="date" onchange="renderLogs()" class="px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white [color-scheme:dark]">
+      <input id="logsTo" type="date" onchange="renderLogs()" class="px-3 py-2 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white [color-scheme:dark]">
+    </div><div id="logsContent"></div>
+  </div>
+</div>
+
+<!-- Monthly Report Modal (activity summary) -->
+<div id="monthlyReportModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#131b2e] border border-slate-800 rounded-2xl w-full max-w-5xl p-6 max-h-[85vh] overflow-auto">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+      <div><h3 class="font-bold text-base text-white">Monthly Report</h3><p class="text-xs text-slate-400">Activity totals for the selected month.</p></div>
+      <div class="mr-toolbar flex gap-2 flex-wrap"><input id="mrMonth" type="month" onchange="renderMonthlyReport()" class="px-3 py-1.5 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white [color-scheme:dark]"><button onclick="exportMonthlyReportCSV()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-xs text-slate-200">Export CSV</button><button onclick="printMonthlyReport()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-xs text-slate-200">Print</button><button onclick="closeMonthlyReportModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded">Close</button></div>
+    </div><div id="monthlyReportContent"></div>
+  </div>
+</div>
+
+<!-- Reports Modal -->
+<div id="reportModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-start justify-center p-2 sm:p-4 overflow-y-auto">
+  <div class="w-full max-w-5xl">
+    <div class="report-toolbar sticky top-0 z-10 bg-[#131b2e] border border-slate-800 rounded-xl p-3 mb-3 flex flex-wrap items-center gap-2">
+      <h3 class="font-bold text-sm text-white flex items-center gap-2 mr-2"><i class="fa-solid fa-file-lines text-indigo-400"></i> Reports</h3>
+      <input id="reportMonth" type="month" onchange="loadReport()" class="px-2.5 py-1.5 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white [color-scheme:dark]">
+      <select id="reportLab" onchange="renderReport()" class="px-2.5 py-1.5 bg-[#0b0f19] border border-slate-700 rounded-lg text-xs text-white"></select>
+      <label class="flex items-center gap-1.5 text-xs text-slate-300"><input id="reportPhotos" type="checkbox" checked onchange="renderReport()" class="accent-indigo-500"> Photos</label>
+      <div class="flex gap-2 ml-auto">
+        <button type="button" onclick="downloadReportCsv('loans')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200" title="Download the loans for this month as a spreadsheet"><i class="fa-solid fa-file-csv"></i> Loans CSV</button>
+        <button type="button" onclick="downloadReportCsv('incidents')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-200" title="Download the damage and maintenance log as a spreadsheet"><i class="fa-solid fa-file-csv"></i> Damage CSV</button>
+        <button type="button" onclick="printReport()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-xs text-white font-medium"><i class="fa-solid fa-print"></i> Print / Save PDF</button>
+        <button type="button" onclick="closeReportModal()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs text-slate-300"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div id="reportPaper" class="report-paper bg-white text-slate-900 rounded-xl shadow-2xl p-6 sm:p-10"></div>
+  </div>
+</div>
+
+<script>
+var firebaseConfig = {
+  apiKey: "AIzaSyDGAWQLrL1Tt8diSNbTxPapTiETgmeNZQg",
+  authDomain: "laptop-log2026.firebaseapp.com",
+  databaseURL: "https://laptop-log2026-default-rtdb.firebaseio.com",
+  projectId: "laptop-log2026",
+  storageBucket: "laptop-log2026.firebasestorage.app",
+  messagingSenderId: "920409065247",
+  appId: "1:920409065247:web:b8a64ef45e440d18de922a"
+};
+firebase.initializeApp(firebaseConfig);
+var auth = firebase.auth();
+var db = firebase.database();
+var unitsRef = null;
+var labsRef = null;
+var settingsRef = null;
+
+var DEFAULT_ROLES = ["CLUB", "Teacher", "Student", "Staff"];
+var DEFAULT_BRANDS = ["HP", "LENOVO", "SAMSUNG", "DELL", "APPLE", "ACER", "ASUS", "OTHER"];
+var DEFAULT_APP_NAME = "Laptop Manager Pro";
+var DEFAULT_ORG_NAME = "";
+window.appSettings = { roles: DEFAULT_ROLES.slice(), brands: DEFAULT_BRANDS.slice(), hiddenLabs: [], appName: DEFAULT_APP_NAME, orgName: DEFAULT_ORG_NAME };
+// Branding is per organization, so the sign-in screen always shows the generic app name.
+try { localStorage.removeItem("app_branding"); localStorage.removeItem("custom_labs"); } catch(e){}
+
+function applyBranding(){
+  var appName = window.appSettings.appName || DEFAULT_APP_NAME;
+  var orgName = window.appSettings.orgName || "";
+  document.title = appName + (orgName ? " - " + orgName : "");
+  var set = function(id, txt){ var el = document.getElementById(id); if(el) el.textContent = txt; };
+  set("headerAppName", appName);
+  set("headerOrgName", orgName);
+  var hOrg = document.getElementById("headerOrgName");
+  if(hOrg) hOrg.classList.toggle("hidden", !orgName);
+}
+applyBranding();
+
+// Labs every new organization starts with (none - each org adds its own).
+var DEFAULT_LABS = [];
+// Labs the original single-school version showed without storing them; used only when importing that data.
+var LEGACY_DEFAULT_LABS = ["Lab 17", "Lab 16", "Tablet Lab"];
+window.cloudLabs = [];
+window.units = [];
+window.activeLabFilter = "ALL";
+window.activeStatusFilter = "ALL";
+window.searchQuery = "";
+
+
+window.currentOrg = null;   // { id, role, name }
+var memberRef = null;
+var orgMetaRef = null;
+var membersRef = null;
+var logsRef = null;
+window.activityLogs = [];
+
+auth.onAuthStateChanged(function(user){
+  detachOrg();
+  var loginScreen = document.getElementById("loginScreen");
+  if(user){
+    loginScreen.classList.add("hidden");
+    resetLoginForm();
+    loadMembership(user);
+  } else {
+    loginScreen.classList.remove("hidden");
+    document.getElementById("orgScreen").classList.add("hidden");
+    resetLoginForm();
+  }
+});
+
+function resetLoginForm(){
+  var btn = document.getElementById("loginBtn");
+  btn.disabled = false;
+  btn.textContent = window.authMode === "signup" ? "Create Account" : "Sign In";
+  document.getElementById("loginSuccess").classList.add("hidden");
+  document.getElementById("loginPassword").value = "";
+  document.getElementById("loginPassword2").value = "";
+}
+
+window.authMode = "signin";
+function setAuthMode(mode){
+  window.authMode = mode;
+  var up = mode === "signup";
+  var on = "bg-blue-600 text-white shadow", off = "text-slate-400 hover:text-slate-200";
+  document.getElementById("authTabSignIn").className = "flex-1 py-1.5 rounded-md transition " + (up ? off : on);
+  document.getElementById("authTabSignUp").className = "flex-1 py-1.5 rounded-md transition " + (up ? on : off);
+  document.getElementById("loginPassword2").classList.toggle("hidden", !up);
+  document.getElementById("forgotBtn").classList.toggle("hidden", up);
+  document.getElementById("loginPassword").setAttribute("autocomplete", up ? "new-password" : "current-password");
+  document.getElementById("loginBtn").textContent = up ? "Create Account" : "Sign In";
+  document.getElementById("loginError").classList.add("hidden");
+}
+setAuthMode("signin");
+
+function friendlyAuthError(error){
+  var map = {
+    "auth/invalid-email": "That email address doesn't look right.",
+    "auth/user-not-found": "Incorrect email or password.",
+    "auth/wrong-password": "Incorrect email or password.",
+    "auth/invalid-credential": "Incorrect email or password.",
+    "auth/invalid-login-credentials": "Incorrect email or password.",
+    "auth/email-already-in-use": "An account with this email already exists. Sign in instead.",
+    "auth/weak-password": "Please choose a password with at least 6 characters.",
+    "auth/too-many-requests": "Too many attempts. Please wait a moment and try again.",
+    "auth/operation-not-allowed": "Email sign-up is not enabled for this app yet."
+  };
+  return map[error.code] || error.message;
+}
+
+function handleLogin(){
+  var email = document.getElementById("loginEmail").value.trim();
+  var pass = document.getElementById("loginPassword").value;
+  var btn = document.getElementById("loginBtn");
+  var err = document.getElementById("loginError");
+  var ok = document.getElementById("loginSuccess");
+  var signup = window.authMode === "signup";
+  function fail(msg){ err.textContent = msg; err.classList.remove("hidden"); ok.classList.add("hidden"); }
+  if(!email || !pass){ fail("Please enter email and password"); return; }
+  if(signup && pass !== document.getElementById("loginPassword2").value){ fail("The passwords don't match"); return; }
+  btn.textContent = signup ? "Creating account..." : "Signing in..."; btn.disabled = true; err.classList.add("hidden");
+  ok.textContent = signup ? "Creating your account..." : "Logging in..."; ok.classList.remove("hidden");
+  var p = signup ? auth.createUserWithEmailAndPassword(email, pass) : auth.signInWithEmailAndPassword(email, pass);
+  p.then(function(){ ok.textContent = "Success! Loading..."; })
+   .catch(function(error){
+    fail(friendlyAuthError(error));
+    btn.textContent = signup ? "Create Account" : "Sign In"; btn.disabled = false;
+  });
+}
+
+function handleForgotPassword(){
+  var email = document.getElementById("loginEmail").value.trim();
+  var err = document.getElementById("loginError");
+  var ok = document.getElementById("loginSuccess");
+  if(!email){ err.textContent = "Enter your email above, then click Forgot password."; err.classList.remove("hidden"); return; }
+  auth.sendPasswordResetEmail(email).then(function(){
+    err.classList.add("hidden");
+    ok.textContent = "If an account exists for " + email + ", a reset link is on its way.";
+    ok.classList.remove("hidden");
+  }).catch(function(e){ err.textContent = friendlyAuthError(e); err.classList.remove("hidden"); });
+}
+
+function handleLogout(){ auth.signOut(); }
+
+// ===== ORGANIZATIONS =====
+// Data layout: users/{uid}/orgId, orgs/{orgId}/{meta,members,laptops,labs,settings}, inviteCodes/{code} -> { orgId }
+
+function loadMembership(user){
+  db.ref("users/" + user.uid + "/orgId").once("value").then(function(snap){
+    var orgId = snap.val();
+    if(!orgId) return showOrgScreen(user);
+    return db.ref("orgs/" + orgId + "/members/" + user.uid).once("value").then(function(m){
+      if(m.exists()) enterOrg(user, orgId, m.val());
+      else showOrgScreen(user, "You are no longer a member of your previous organization.");
+    }, function(){ showOrgScreen(user, "You are no longer a member of your previous organization."); });
+  }).catch(function(err){
+    showOrgScreen(user);
+    showOrgError("Could not load your organization: " + err.message);
+  });
+}
+
+function showOrgScreen(user, notice){
+  detachOrg();
+  var scr = document.getElementById("orgScreen");
+  scr.classList.remove("hidden");
+  document.getElementById("orgScreenEmail").textContent = user.email || "";
+  var n = document.getElementById("orgScreenNotice");
+  n.textContent = notice || ""; n.classList.toggle("hidden", !notice);
+  document.getElementById("orgError").classList.add("hidden");
+  document.getElementById("legacyImportRow").classList.add("hidden");
+  checkLegacyData();
+}
+
+function showOrgError(msg){
+  var e = document.getElementById("orgError");
+  e.textContent = msg; e.classList.remove("hidden");
+}
+
+// The original single-school version kept everything at the top of the database.
+// While those paths are still readable (before the multi-organization rules are published),
+// the first admin can copy that data into their new organization.
+window.legacyData = null;
+function checkLegacyData(){
+  window.legacyData = null;
+  db.ref("laptops").once("value").then(function(snap){
+    var laptops = snap.val();
+    if(!laptops || !Object.keys(laptops).length) return;
+    return Promise.all([db.ref("labs").once("value"), db.ref("settings").once("value")]).then(function(r){
+      window.legacyData = { laptops: laptops, labs: r[0].val() || {}, settings: r[1].val() || {} };
+      document.getElementById("legacyCount").textContent = Object.keys(laptops).length + " devices";
+      document.getElementById("legacyImportRow").classList.remove("hidden");
+      var nameEl = document.getElementById("newOrgName");
+      if(!nameEl.value && typeof window.legacyData.settings.orgName === "string") nameEl.value = window.legacyData.settings.orgName;
+    });
+  }).catch(function(){ /* not readable - nothing to import */ });
+}
+
+function generateInviteCode(){
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var buf = new Uint32Array(8);
+  (window.crypto || window.msCrypto).getRandomValues(buf);
+  var out = "";
+  for(var i = 0; i < 8; i++){ out += chars[buf[i] % chars.length]; if(i === 3) out += "-"; }
+  return out;
+}
+
+function handleCreateOrg(){
+  var user = auth.currentUser;
+  if(!user) return;
+  var name = document.getElementById("newOrgName").value.trim();
+  if(!name){ showOrgError("Please enter your school or organization name."); document.getElementById("newOrgName").focus(); return; }
+  var importLegacy = document.getElementById("legacyImportCheck").checked && window.legacyData;
+  var btn = document.getElementById("createOrgBtn");
+  btn.disabled = true; btn.textContent = "Creating...";
+  document.getElementById("orgError").classList.add("hidden");
+
+  var orgId = db.ref("orgs").push().key;
+  var code = generateInviteCode();
+  var now = Date.now();
+  var updates = {};
+  updates["orgs/" + orgId + "/meta"] = { name: name, createdBy: user.uid, createdAt: now, inviteCode: code };
+  updates["orgs/" + orgId + "/members/" + user.uid] = { role: "admin", email: user.email || "", joinedAt: now };
+  updates["inviteCodes/" + code] = { orgId: orgId, createdBy: user.uid, createdAt: now };
+  updates["users/" + user.uid + "/orgId"] = orgId;
+
+  db.ref().update(updates).then(function(){
+    // Now an admin of the new org: write its starting settings (and imported data, if chosen).
+    var base = "orgs/" + orgId + "/";
+    var second = {};
+    if(importLegacy){
+      var L = window.legacyData;
+      var st = Object.assign({}, L.settings, { orgName: name });
+      delete st.inviteCode;
+      second[base + "settings"] = st;
+      var labs = Object.assign({}, L.labs);
+      var hidden = Array.isArray(L.settings.hiddenLabs) ? L.settings.hiddenLabs : Object.values(L.settings.hiddenLabs || {});
+      var have = Object.values(labs).map(function(v){ return typeof v === "string" ? v : (v && v.name); });
+      LEGACY_DEFAULT_LABS.forEach(function(l){
+        if(!hidden.includes(l) && !have.includes(l)) labs[labKey(l)] = { name: l, createdAt: now };
+      });
+      second[base + "labs"] = labs;
+      second[base + "laptops"] = L.laptops;
+    } else {
+      second[base + "settings"] = { appName: DEFAULT_APP_NAME, orgName: name, roles: DEFAULT_ROLES.slice(), brands: DEFAULT_BRANDS.slice() };
+    }
+    return db.ref().update(second);
+  }).then(function(){
+    document.getElementById("newOrgName").value = "";
+    loadMembership(user);
+    showToast(importLegacy ? "Organization created and data imported" : "Organization created");
+  }).catch(function(err){
+    showOrgError("Could not create the organization: " + err.message);
+  }).finally(function(){ btn.disabled = false; btn.textContent = "Create organization"; });
+}
+
+function handleJoinOrg(){
+  var user = auth.currentUser;
+  if(!user) return;
+  var raw = document.getElementById("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if(raw.length !== 8){ showOrgError("Invite codes have 8 letters and numbers, like 7KQ2-M9XA."); return; }
+  var code = raw.slice(0, 4) + "-" + raw.slice(4);
+  var btn = document.getElementById("joinOrgBtn");
+  btn.disabled = true; btn.textContent = "Joining...";
+  document.getElementById("orgError").classList.add("hidden");
+  db.ref("inviteCodes/" + code).once("value").then(function(snap){
+    var inv = snap.val();
+    if(!inv || !inv.orgId) throw new Error("That invite code isn't valid. Check it with your admin.");
+    var updates = {};
+    updates["orgs/" + inv.orgId + "/members/" + user.uid] = { role: "staff", email: user.email || "", joinedAt: Date.now(), code: code };
+    updates["users/" + user.uid + "/orgId"] = inv.orgId;
+    return db.ref().update(updates).catch(function(err){
+      // Already a member (e.g. rejoining): just point the account back at the org.
+      return db.ref("orgs/" + inv.orgId + "/members/" + user.uid).once("value").then(function(m){
+        if(!m.exists()) throw err;
+        return db.ref("users/" + user.uid + "/orgId").set(inv.orgId);
+      });
+    });
+  }).then(function(){
+    document.getElementById("joinCode").value = "";
+    loadMembership(user);
+  }).catch(function(err){
+    showOrgError(err.message);
+  }).finally(function(){ btn.disabled = false; btn.textContent = "Join organization"; });
+}
+
+function enterOrg(user, orgId, member){
+  detachOrg();
+  document.getElementById("orgScreen").classList.add("hidden");
+  window.currentOrg = { id: orgId, role: member.role, name: "", inviteCode: "" };
+  var main = document.getElementById("mainContent");
+  main.classList.remove("opacity-20","pointer-events-none");
+  var emailDisplay = document.getElementById("userEmailDisplay");
+  if(emailDisplay) emailDisplay.textContent = "(" + user.email + ")";
+  var base = "orgs/" + orgId + "/";
+  unitsRef = db.ref(base + "laptops");
+  labsRef = db.ref(base + "labs");
+  settingsRef = db.ref(base + "settings");
+  orgMetaRef = db.ref(base + "meta");
+  memberRef = db.ref(base + "members/" + user.uid);
+  logsRef = db.ref(base + "logs");
+  applyRoleUI();
+  attachDbListener();
+
+  orgMetaRef.on("value", function(snap){
+    var m = snap.val() || {};
+    window.currentOrg.name = m.name || "";
+    window.currentOrg.inviteCode = m.inviteCode || "";
+    refreshSettingsIfOpen();
+  });
+  // React live if an admin changes this user's role or removes them.
+  memberRef.on("value", function(snap){
+    if(!snap.exists()){ showOrgScreen(user, "You were removed from this organization."); return; }
+    var role = snap.val().role;
+    if(window.currentOrg && role !== window.currentOrg.role){
+      window.currentOrg.role = role;
+      applyRoleUI();
+      if(role !== "admin"){ closeSettingsModal(); closeAddLabModal(); }
+      showToast("Your role is now " + roleLabel(role));
+    }
+  }, function(){ showOrgScreen(user, "You were removed from this organization."); });
+}
+
+function detachOrg(){
+  [unitsRef, labsRef, settingsRef, logsRef, orgMetaRef, memberRef, membersRef].forEach(function(r){ if(r) r.off(); });
+  unitsRef = labsRef = settingsRef = logsRef = orgMetaRef = memberRef = membersRef = null;
+  window.activityLogs = [];
+  window.currentOrg = null;
+  window.units = [];
+  window.cloudLabs = [];
+  window.activeLabFilter = "ALL";
+  window.appSettings = { roles: DEFAULT_ROLES.slice(), brands: DEFAULT_BRANDS.slice(), hiddenLabs: [], appName: DEFAULT_APP_NAME, orgName: DEFAULT_ORG_NAME };
+  applyBranding();
+  var main = document.getElementById("mainContent");
+  if(main) main.classList.add("opacity-20","pointer-events-none");
+  var emailDisplay = document.getElementById("userEmailDisplay");
+  if(emailDisplay) emailDisplay.textContent = "";
+  ["settingsModal","addLabModal","checkoutModal","groupModal","unitModal","masterLedgerModal","returnModal","reportModal","logsModal","monthlyReportModal"].forEach(function(id){
+    var el = document.getElementById(id); if(el) el.classList.add("hidden");
+  });
+  var grid = document.getElementById("unitGrid"); if(grid) grid.innerHTML = "";
+  var stats = document.getElementById("labStatsContainer"); if(stats) stats.innerHTML = "";
+  var tabs = document.getElementById("labTabsContainer"); if(tabs) tabs.innerHTML = "";
+  var groups = document.getElementById("activeGroupsContainer"); if(groups){ groups.innerHTML = ""; groups.classList.add("hidden"); }
+  var badge = document.getElementById("syncBadge");
+  if(badge){ badge.className = "text-xs px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20"; badge.textContent = "Connecting..."; }
+  applyRoleUI();
+}
+
+function isAdmin(){ return !!(window.currentOrg && window.currentOrg.role === "admin"); }
+function roleLabel(r){ return r === "admin" ? "Admin" : "Staff"; }
+
+function applyRoleUI(){
+  var admin = isAdmin();
+  document.querySelectorAll(".admin-only").forEach(function(el){ el.classList.toggle("hidden", !admin); });
+  var b = document.getElementById("roleBadge");
+  if(b){
+    b.classList.toggle("hidden", !window.currentOrg);
+    b.innerHTML = window.currentOrg ? (admin ? '<i class="fa-solid fa-shield-halved mr-1"></i>Admin' : '<i class="fa-solid fa-user mr-1"></i>Staff') : "";
+  }
+}
+
+// --- Members & invite code (Settings -> Members) ---
+window.orgMembers = {};
+function watchMembers(){
+  if(membersRef || !window.currentOrg) return;
+  membersRef = db.ref("orgs/" + window.currentOrg.id + "/members");
+  membersRef.on("value", function(snap){
+    window.orgMembers = snap.val() || {};
+    if(window.settingsTab === "members") renderSettingsMembers();
+  }, function(err){
+    document.getElementById("settingsMembersList").innerHTML = '<p class="text-xs text-red-400">Could not load members: ' + escHtml(err.message) + '</p>';
+  });
+}
+
+function renderSettingsMembers(){
+  watchMembers();
+  document.getElementById("inviteCodeDisplay").textContent = (window.currentOrg && window.currentOrg.inviteCode) || "Off";
+  var c = document.getElementById("settingsMembersList");
+  var me = auth.currentUser && auth.currentUser.uid;
+  var ids = Object.keys(window.orgMembers || {});
+  var adminCount = ids.filter(function(id){ return window.orgMembers[id].role === "admin"; }).length;
+  ids.sort(function(a, b){
+    var A = window.orgMembers[a], B = window.orgMembers[b];
+    if(A.role !== B.role) return A.role === "admin" ? -1 : 1;
+    return String(A.email || "").localeCompare(String(B.email || ""));
+  });
+  if(!ids.length){ c.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">Loading members...</p>'; return; }
+  c.innerHTML = ids.map(function(id){
+    var m = window.orgMembers[id];
+    var self = id === me;
+    var lastAdmin = m.role === "admin" && adminCount <= 1;
+    return '<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[#0b0f19] border border-slate-800 text-xs">' +
+      '<i class="fa-solid ' + (m.role === "admin" ? 'fa-shield-halved text-indigo-400' : 'fa-user text-slate-400') + '"></i>' +
+      '<span class="font-medium text-white flex-1 min-w-[160px] truncate">' + escHtml(m.email || id) + (self ? ' <span class="text-[10px] text-slate-500">(you)</span>' : '') + '</span>' +
+      (m.joinedAt ? '<span class="text-[10px] text-slate-500">Joined ' + escHtml(new Date(m.joinedAt).toLocaleDateString()) + '</span>' : '') +
+      '<select onchange="setMemberRole(\'' + escJs(id) + '\', this.value)" ' + (lastAdmin ? 'disabled title="An organization needs at least one admin"' : '') + ' class="px-2 py-1 bg-[#131b2e] border border-slate-700 rounded text-xs text-white">' +
+        '<option value="staff"' + (m.role !== "admin" ? ' selected' : '') + '>Staff</option>' +
+        '<option value="admin"' + (m.role === "admin" ? ' selected' : '') + '>Admin</option>' +
+      '</select>' +
+      (self || lastAdmin ? '<span class="px-2 py-1 w-[30px]"></span>' :
+        '<button type="button" onclick="removeMember(\'' + escJs(id) + '\')" class="px-2 py-1 bg-red-600/20 hover:bg-red-600/30 border border-red-500/20 rounded text-red-400" title="Remove from organization"><i class="fa-solid fa-user-minus"></i></button>') +
+    '</div>';
+  }).join("");
+}
+
+function setMemberRole(uid, role){
+  var m = window.orgMembers[uid];
+  if(!m || m.role === role) return;
+  var self = auth.currentUser && uid === auth.currentUser.uid;
+  if(self && role !== "admin" && !confirm("Remove your own admin access? You won't be able to open Settings afterwards.")){ renderSettingsMembers(); return; }
+  db.ref("orgs/" + window.currentOrg.id + "/members/" + uid + "/role").set(role)
+    .then(function(){ showToast((m.email || "Member") + " is now " + roleLabel(role)); })
+    .catch(function(err){ alert("Could not change role: " + err.message); renderSettingsMembers(); });
+}
+
+function removeMember(uid){
+  var m = window.orgMembers[uid];
+  if(!m) return;
+  if(!confirm("Remove " + (m.email || "this member") + " from " + (window.currentOrg.name || "the organization") + "? They will lose access immediately.")) return;
+  db.ref("orgs/" + window.currentOrg.id + "/members/" + uid).remove()
+    .then(function(){ showToast("Member removed"); })
+    .catch(function(err){ alert("Could not remove member: " + err.message); });
+}
+
+function copyInviteCode(){
+  var code = window.currentOrg && window.currentOrg.inviteCode;
+  if(!code){ alert("The invite code is turned off. Click 'New code' to create one."); return; }
+  var done = function(){ showToast("Copied invite code " + code); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done).catch(function(){ prompt("Copy this invite code:", code); });
+  else prompt("Copy this invite code:", code);
+}
+
+function setInviteCode(newCode){
+  var org = window.currentOrg;
+  var updates = {};
+  if(org.inviteCode) updates["inviteCodes/" + org.inviteCode] = null;
+  if(newCode) updates["inviteCodes/" + newCode] = { orgId: org.id, createdBy: auth.currentUser.uid, createdAt: Date.now() };
+  updates["orgs/" + org.id + "/meta/inviteCode"] = newCode || null;
+  return db.ref().update(updates);
+}
+
+function regenerateInviteCode(){
+  if(window.currentOrg.inviteCode && !confirm("Create a new invite code? The current code stops working. Existing members are not affected.")) return;
+  setInviteCode(generateInviteCode()).then(function(){ showToast("New invite code created"); })
+    .catch(function(err){ alert("Could not create code: " + err.message); });
+}
+
+function disableInviteCode(){
+  if(!window.currentOrg.inviteCode) return;
+  if(!confirm("Turn off the invite code? Nobody new can join until you create a new one.")) return;
+  setInviteCode(null).then(function(){ showToast("Invite code turned off"); })
+    .catch(function(err){ alert("Could not turn off code: " + err.message); });
+}
+
+function attachDbListener(){
+  // Listen to units
+  unitsRef.on("value", function(snap){
+    var data = snap.val();
+    var loaded = data ? Object.values(data) : [];
+    var badge = document.getElementById("syncBadge");
+    if(badge){
+      badge.className = "flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+      badge.innerHTML = "<span class='w-2 h-2 rounded-full bg-emerald-400 animate-pulse'></span> Live Active ("+loaded.length+")";
+    }
+    window.units = loaded;
+    renderDashboard();
+    refreshSettingsIfOpen();
+  }, function(err){
+    var badge = document.getElementById("syncBadge");
+    if(badge) badge.innerHTML = "ERROR: " + err.message;
+  });
+
+  // Listen to the activity log (checkouts and returns)
+  logsRef.orderByChild("at").limitToLast(2000).on("value", function(snap){
+    var data = snap.val();
+    window.activityLogs = data ? Object.keys(data).map(function(k){ var e = data[k]; e._id = k; return e; }).sort(function(a,b){ return String(b.at||"").localeCompare(String(a.at||"")); }) : [];
+    if(!document.getElementById("logsModal").classList.contains("hidden")) renderLogs();
+    if(!document.getElementById("monthlyReportModal").classList.contains("hidden")) renderMonthlyReport();
+  }, function(err){ console.warn("Activity log unavailable:", err.message); });
+
+  // Listen to custom labs
+  labsRef.on("value", function(snap){
+    var data = snap.val();
+    if(data){
+      window.cloudLabs = Object.values(data).map(function(item){
+        return typeof item === "string" ? item : (item.name || "");
+      }).filter(Boolean);
+    } else {
+      window.cloudLabs = [];
+    }
+    renderDashboard();
+    refreshSettingsIfOpen();
+  });
+
+  // Listen to app settings (roles, brands, hidden default labs)
+  settingsRef.on("value", function(snap){
+    var data = snap.val() || {};
+    function toList(v, fallback){
+      if(v == null) return fallback.slice();
+      var arr = Array.isArray(v) ? v : Object.values(v);
+      return arr.filter(function(x){ return typeof x === "string" && x.trim(); });
+    }
+    window.appSettings = {
+      roles: toList(data.roles, DEFAULT_ROLES),
+      brands: toList(data.brands, DEFAULT_BRANDS),
+      hiddenLabs: toList(data.hiddenLabs, []),
+      appName: (typeof data.appName === "string" && data.appName.trim()) ? data.appName.trim() : DEFAULT_APP_NAME,
+      orgName: typeof data.orgName === "string" ? data.orgName.trim() : DEFAULT_ORG_NAME
+    };
+    applyBranding();
+    populateRoleSelects();
+    populateBrandSelects();
+    renderDashboard();
+    refreshSettingsIfOpen();
+  });
+}
+
+function getLabsList(){
+  var list = [];
+  var hidden = (window.appSettings && window.appSettings.hiddenLabs) || [];
+  DEFAULT_LABS.forEach(function(l){ if(!list.includes(l) && !hidden.includes(l)) list.push(l); });
+  (window.cloudLabs || []).forEach(function(l){ if(!list.includes(l)) list.push(l); });
+  (window.units || []).forEach(function(u){ if(u.lab && !list.includes(u.lab)) list.push(u.lab); });
+  return list;
+}
+
+function saveUnitToCloud(obj){ return unitsRef.child(obj.id).set(obj); }
+function deleteUnitFromCloud(id){ return unitsRef.child(id).remove(); }
+
+var labColorPalette = [
+  { border: "border-blue-500/30", text: "text-blue-400", sub: "text-blue-400/70" },
+  { border: "border-emerald-500/30", text: "text-emerald-400", sub: "text-emerald-400/70" },
+  { border: "border-purple-500/30", text: "text-purple-400", sub: "text-purple-400/70" },
+  { border: "border-amber-500/30", text: "text-amber-400", sub: "text-amber-400/70" },
+  { border: "border-cyan-500/30", text: "text-cyan-400", sub: "text-cyan-400/70" },
+  { border: "border-pink-500/30", text: "text-pink-400", sub: "text-pink-400/70" },
+  { border: "border-indigo-500/30", text: "text-indigo-400", sub: "text-indigo-400/70" },
+  { border: "border-teal-500/30", text: "text-teal-400", sub: "text-teal-400/70" }
+];
+
+function renderDashboard(){
+  var labs = getLabsList();
+  var totalUnits = window.units.length;
+  var avail = window.units.filter(function(u){ return u.status === "AVAILABLE"; }).length;
+  var inuse = window.units.filter(function(u){ return u.status === "IN_USE"; }).length;
+  var down = window.units.filter(function(u){ return u.status === "MAINTENANCE" || u.status === "OUT_OF_SERVICE"; }).length;
+  var stolen = window.units.filter(function(u){ return u.status === "STOLEN"; }).length;
+
+  // 1. Render Header Subtitle
+  var headerSub = document.getElementById("headerStatsSubtitle");
+  if(headerSub){
+    var labParts = labs.map(function(l){
+      var count = window.units.filter(function(u){ return u.lab === l; }).length;
+      return count + " " + escHtml(l);
+    });
+    headerSub.innerHTML = (labParts.length ? labParts.join(" / ") : "No labs yet" + (isAdmin() ? " - click Add Lab to get started" : "")) + " <span id='userEmailDisplay' class='text-blue-400 ml-2'>" + (auth.currentUser ? "("+auth.currentUser.email+")" : "") + "</span>";
+  }
+
+  // 2. Render Lab Stats Cards & Fleet Summary Card
+  var statsContainer = document.getElementById("labStatsContainer");
+  if(statsContainer){
+    var cardsHtml = labs.map(function(labName, idx){
+      var labUnits = window.units.filter(function(u){ return u.lab === labName; });
+      var freeUnits = labUnits.filter(function(u){ return u.status === "AVAILABLE"; }).length;
+      var palette = labColorPalette[idx % labColorPalette.length];
+      var isSelected = window.activeLabFilter === labName;
+      var activeRing = isSelected ? "ring-2 ring-indigo-500" : "";
+
+      return '<div onclick="setLabTab(\'' + labName.replace(/'/g, "\\'") + '\')" class="bg-[#131b2e] border border-[#1e293b] p-4 rounded-xl cursor-pointer hover:border-slate-700 transition ' + activeRing + '">' +
+        '<div class="flex justify-between items-start">' +
+          '<h3 class="text-xs text-slate-400 uppercase font-bold truncate" title="' + labName + '">' + labName + '</h3>' +
+          '<span class="text-[10px] text-slate-500">' + labUnits.length + ' units</span>' +
+        '</div>' +
+        '<p class="mt-2"><span class="text-3xl font-black ' + palette.text + '">' + freeUnits + '</span><span class="text-sm ' + palette.sub + ' ml-2">Free</span></p>' +
+      '</div>';
+    }).join("");
+
+    // Add Fleet Summary Card (Available, In Use, Down, Stolen)
+    cardsHtml += '<div class="bg-[#131b2e] border border-[#1e293b] p-4 rounded-xl flex flex-col justify-between">' +
+      '<div class="grid grid-cols-4 gap-1 text-center">' +
+        '<div><span class="text-[10px] sm:text-xs text-slate-400 block truncate">Available</span><span id="statAvailable" class="text-lg sm:text-2xl font-black text-emerald-400">' + avail + '</span></div>' +
+        '<div><span class="text-[10px] sm:text-xs text-slate-400 block truncate">In Use</span><span id="statInUse" class="text-lg sm:text-2xl font-black text-blue-400">' + inuse + '</span></div>' +
+        '<div><span class="text-[10px] sm:text-xs text-slate-400 block truncate">Down</span><span id="statDown" class="text-lg sm:text-2xl font-black text-amber-500">' + down + '</span></div>' +
+        '<div><span class="text-[10px] sm:text-xs text-slate-400 block truncate">Stolen</span><span id="statStolen" class="text-lg sm:text-2xl font-black ' + (stolen > 0 ? 'text-red-400' : 'text-slate-500') + '">' + stolen + '</span></div>' +
+      '</div>' +
+      '<p class="text-center text-[10px] text-slate-500 mt-2">Total: ' + totalUnits + ' units in ' + labs.length + ' labs</p>' +
+    '</div>';
+
+    statsContainer.innerHTML = cardsHtml;
+  }
+
+  // 3. Render Filter Tabs
+  var tabsContainer = document.getElementById("labTabsContainer");
+  if(tabsContainer){
+    var tabsHtml = '<button onclick="setLabTab(\'ALL\')" id="tab-ALL" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ' +
+      (window.activeLabFilter === "ALL" ? "bg-blue-600 text-white shadow-sm" : "text-slate-400 hover:text-white hover:bg-slate-800") +
+      '">All (' + totalUnits + ')</button>';
+
+    labs.forEach(function(l){
+      var count = window.units.filter(function(u){ return u.lab === l; }).length;
+      var isActive = window.activeLabFilter === l;
+      tabsHtml += '<button onclick="setLabTab(\'' + l.replace(/'/g, "\\'") + '\')" id="tab-' + l.replace(/\s+/g, '_') + '" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ' +
+        (isActive ? "bg-blue-600 text-white shadow-sm" : "text-slate-400 hover:text-white hover:bg-slate-800") +
+        '">' + l + ' (' + count + ')</button>';
+    });
+
+    tabsHtml += '<button onclick="openAddLabModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 flex items-center gap-1 transition" title="Add a new Lab">' +
+      '<i class="fa-solid fa-plus text-[10px]"></i> Add Lab' +
+    '</button>';
+
+    tabsContainer.innerHTML = tabsHtml;
+  }
+
+  // 3b. Render Active Groups
+  renderActiveGroups();
+
+  // 4. Render Unit Grid
+  var grid = document.getElementById("unitGrid");
+  if(grid){
+    var query = (window.searchQuery || "").toLowerCase();
+    var filtered = window.units.filter(function(u){
+      var labOk = window.activeLabFilter === "ALL" || u.lab === window.activeLabFilter;
+      var sf = window.activeStatusFilter;
+      var statusOk = sf === "ALL" || (sf === "DAMAGED" ? u.condition === "Damaged" : u.status === sf);
+      var sn = (u.serialNumber || u.serial || "");
+      var searchOk = !query || (u.code + " " + sn + " " + (u.user||"") + " " + (u.role||"") + " " + (u.lab||"") + " " + (u.brand||"") + " " + (u.specs||"") + " " + (u.status||"") + " " + (u.group||"")).toLowerCase().includes(query);
+      return labOk && statusOk && searchOk;
+    });
+
+    if(filtered.length === 0){
+      grid.innerHTML = '<div class="col-span-full text-center py-12 bg-[#131b2e]/50 border border-dashed border-slate-800 rounded-xl">' +
+        '<div class="w-12 h-12 mx-auto rounded-full bg-slate-800 flex items-center justify-center text-slate-500 mb-3"><i class="fa-solid fa-laptop"></i></div>' +
+        '<p class="text-sm font-medium text-slate-300">No units found</p>' +
+        '<p class="text-xs text-slate-500 mt-1">' + (window.activeLabFilter !== "ALL" || window.activeStatusFilter !== "ALL" ? 'Try clearing filters or search query.' : 'You can add units using the "Add Unit" button.') + '</p>' +
+      '</div>';
+    } else {
+      grid.innerHTML = filtered.map(function(u){
+        var borderClass = "";
+        var badgeHtml = "";
+        if(u.status === "AVAILABLE"){
+          borderClass = "border-emerald-500/30 bg-emerald-500/5";
+          badgeHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">AVAILABLE</span>';
+        } else if(u.status === "IN_USE"){
+          borderClass = "border-blue-500/30 bg-blue-500/5";
+          badgeHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">IN USE</span>';
+        } else if(u.status === "MAINTENANCE"){
+          borderClass = "border-amber-500/30 bg-amber-500/5";
+          badgeHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">MAINTENANCE</span>';
+        } else if(u.status === "OUT_OF_SERVICE"){
+          borderClass = "border-orange-500/30 bg-orange-500/5";
+          badgeHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-orange-500/15 text-orange-400 border border-orange-500/30">OUT OF SERVICE</span>';
+        } else if(u.status === "STOLEN"){
+          borderClass = "border-red-500/40 bg-red-500/10";
+          badgeHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded font-bold bg-red-500/20 text-red-400 border border-red-500/40">STOLEN</span>';
+        } else {
+          borderClass = "border-slate-800 bg-[#131b2e]";
+          badgeHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">' + u.status + '</span>';
+        }
+
+        var snVal = (u.serialNumber || u.serial || "").trim();
+        var serialDisplay = "";
+        if(snVal){
+          serialDisplay = '<div class="flex items-center gap-1 mt-1 text-[11px] font-mono text-slate-300 bg-[#0b0f19] px-2 py-0.5 rounded border border-slate-800 w-fit max-w-full" title="Serial Number: ' + snVal.replace(/"/g, '&quot;') + '">' +
+            '<i class="fa-solid fa-barcode text-[10px] text-slate-500"></i>' +
+            '<span class="text-[10px] text-slate-400 font-sans">S/N:</span>' +
+            '<span class="text-slate-200 font-semibold truncate select-all">' + snVal + '</span>' +
+            '<button type="button" onclick="copyToClipboard(\'' + snVal.replace(/'/g, "\\'") + '\', event)" class="text-slate-500 hover:text-slate-300 p-0.5 ml-0.5 text-[10px]" title="Copy Serial Number"><i class="fa-regular fa-copy"></i></button>' +
+          '</div>';
+        } else {
+          serialDisplay = '<div class="mt-1">' +
+            '<button type="button" onclick="openEditForSerial(\'' + u.id + '\')" class="text-[10px] text-slate-500 hover:text-indigo-400 transition flex items-center gap-1 italic" title="Click to add serial number">' +
+              '<i class="fa-solid fa-plus text-[9px]"></i> Add S/N' +
+            '</button>' +
+          '</div>';
+        }
+
+        var statusInfo = "";
+        if(u.status === "STOLEN"){
+          statusInfo = '<p class="text-xs mt-2 text-red-400 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i> Stolen ' + (u.user ? '<span class="text-slate-400 font-normal truncate">(' + u.user + ')</span>' : '') + '</p>';
+        } else if(u.status === "MAINTENANCE"){
+          statusInfo = '<p class="text-xs mt-2 text-amber-400 font-medium flex items-center gap-1.5"><i class="fa-solid fa-wrench"></i> In Maintenance</p>';
+        } else if(u.status === "OUT_OF_SERVICE"){
+          statusInfo = '<p class="text-xs mt-2 text-orange-400 font-medium flex items-center gap-1.5"><i class="fa-solid fa-ban"></i> Out of Service</p>';
+        } else if(u.status === "IN_USE" && u.group){
+          statusInfo = '<button type="button" onclick="filterByGroup(\'' + escJs(u.group) + '\')" class="mt-2 text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 flex items-center gap-1 max-w-full hover:bg-indigo-500/25" title="Show all devices in this group"><i class="fa-solid fa-users text-[9px]"></i><span class="truncate">' + escHtml(u.group) + '</span></button>' +
+            (u.user && u.user !== u.group ? '<p class="text-xs mt-1 text-white truncate">' + escHtml(u.user) + ' <span class="text-[10px] text-slate-400">(' + (u.role || "") + ')</span></p>' : '');
+        } else if(u.user){
+          statusInfo = '<p class="text-xs mt-2 text-white truncate">' + u.user + ' <span class="text-[10px] text-slate-400">(' + (u.role || "") + ')</span></p>';
+        } else {
+          statusInfo = '<p class="text-[11px] text-slate-500 mt-2">Free</p>';
+        }
+
+        if(u.status === "IN_USE" && u.checkedOutAt){
+          statusInfo += '<p class="text-[10px] text-slate-500 mt-1 flex items-center gap-1" title="' + escHtml(formatDateTime(u.checkedOutAt)) + '"><i class="fa-regular fa-clock text-[9px]"></i> Out since ' + escHtml(formatDateTime(u.checkedOutAt)) + '</p>';
+        }
+        if(u.condition === "Damaged" || (DOWN_STATUSES.indexOf(u.status) !== -1 && u.issueNote)){
+          statusInfo += '<p class="text-[10px] mt-1 text-red-300 truncate" title="' + escHtml(u.issueNote || "Damaged") + '"><i class="fa-solid fa-heart-crack text-[9px] mr-1"></i>' + escHtml(u.issueNote || "Damaged") + '</p>';
+        }
+
+        var actionButtons = "";
+        if(u.status === "AVAILABLE"){
+          actionButtons = '<div class="flex gap-1.5 mt-3">' +
+            '<button onclick="openCheckout(\'' + u.id + '\')" class="flex-1 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded text-xs transition">Check Out</button>' +
+            '<button onclick="openEdit(\'' + u.id + '\')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded text-xs transition flex items-center gap-1 font-medium" title="Edit Unit & Status"><i class="fa-solid fa-pen text-[10px]"></i> Edit</button>' +
+          '</div>';
+        } else if(u.status === "IN_USE"){
+          actionButtons = '<div class="flex gap-1.5 mt-3">' +
+            '<button onclick="returnUnit(\'' + u.id + '\')" class="flex-1 py-1.5 bg-slate-700 hover:bg-slate-600 text-white font-medium rounded text-xs transition">Return</button>' +
+            '<button onclick="openEdit(\'' + u.id + '\')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded text-xs transition flex items-center gap-1 font-medium" title="Edit Unit & Status"><i class="fa-solid fa-pen text-[10px]"></i> Edit</button>' +
+          '</div>';
+        } else {
+          // MAINTENANCE, OUT_OF_SERVICE, STOLEN
+          actionButtons = '<div class="flex gap-1.5 mt-3">' +
+            '<button onclick="quickSetAvailable(\'' + u.id + '\')" class="flex-1 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/30 rounded text-xs font-medium transition" title="Mark unit as AVAILABLE">Make Available</button>' +
+            '<button onclick="openEdit(\'' + u.id + '\')" class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded text-xs transition flex items-center justify-center gap-1 font-medium" title="Edit Unit & Status"><i class="fa-solid fa-pen text-[10px]"></i> Edit</button>' +
+          '</div>';
+        }
+
+        return '<div class="bg-[#131b2e] border ' + borderClass + ' p-3 rounded-xl flex flex-col justify-between hover:border-slate-700 transition">' +
+          '<div>' +
+            '<div class="flex justify-between items-center gap-1">' +
+              '<span class="font-bold text-xs text-white truncate">' + u.code + (u.photoKey ? ' <i class="fa-solid fa-camera text-[9px] text-slate-500" title="Condition photo on file"></i>' : '') + '</span>' +
+              '<div class="flex items-center gap-1">' +
+                badgeHtml +
+                '<button onclick="openEdit(\'' + u.id + '\')" class="text-slate-400 hover:text-white p-0.5 text-xs transition" title="Edit Unit & Status"><i class="fa-solid fa-pen-to-square"></i></button>' +
+              '</div>' +
+            '</div>' +
+            '<p class="text-[11px] text-slate-400 mt-1">' + u.lab + ' - ' + u.brand + (u.specs ? ' <span class="text-slate-500">(' + u.specs + ')</span>' : '') + '</p>' +
+            serialDisplay +
+            statusInfo +
+          '</div>' +
+          '<div>' + actionButtons + '</div>' +
+        '</div>';
+      }).join("");
+    }
+  }
+
+  // 5. Render Master Ledger
+  var ledger = document.getElementById("masterLedgerContent");
+  var ledgerTitle = document.getElementById("masterLedgerTitle");
+  if(ledgerTitle){ ledgerTitle.textContent = "Master Ledger - " + totalUnits + " Units (" + labs.length + " Labs)"; }
+  if(ledger){
+    ledger.innerHTML = '<table class="w-full text-xs"><tr class="text-slate-400 border-b border-slate-700"><th class="text-left py-2">Code</th><th class="text-left py-2">Serial Number (S/N)</th><th class="text-left py-2">Lab</th><th class="text-left py-2">Brand / Specs</th><th class="text-left py-2">Status</th><th class="text-left py-2">Assignee / Notes</th><th class="text-left py-2">Logged Time</th><th class="text-right py-2">Action</th></tr>' +
+      window.units.map(function(u){
+        var statusColor = u.status === "AVAILABLE" ? "text-emerald-400" : (u.status === "IN_USE" ? "text-blue-400" : (u.status === "MAINTENANCE" ? "text-amber-400" : (u.status === "OUT_OF_SERVICE" ? "text-orange-400" : "text-red-400")));
+        var sn = (u.serialNumber || u.serial || "").trim();
+        var snCell = sn ?
+          '<span class="font-mono text-slate-200 bg-slate-800/80 px-1.5 py-0.5 rounded border border-slate-700/60 select-all">' + sn + '</span>' :
+          '<button onclick="closeMasterLedgerModal(); openEditForSerial(\'' + u.id + '\')" class="text-[10px] text-slate-500 hover:text-indigo-400 italic flex items-center gap-1">+ Add S/N</button>';
+
+        return '<tr class="border-b border-slate-800/50 hover:bg-slate-800/20">' +
+          '<td class="py-1.5 font-mono font-medium text-white">' + u.code + '</td>' +
+          '<td class="py-1.5">' + snCell + '</td>' +
+          '<td><span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px]">' + u.lab + '</span></td>' +
+          '<td class="text-slate-400">' + (u.brand||"") + ' (' + (u.specs||"") + ')</td>' +
+          '<td><span class="text-[11px] font-semibold ' + statusColor + '">' + u.status + '</span></td>' +
+          '<td>' + (u.group ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[10px] mr-1"><i class="fa-solid fa-users text-[9px]"></i> ' + escHtml(u.group) + '</span>' : '') + (u.user ? (u.user !== u.group ? escHtml(u.user) : '') + (u.role ? ' (' + u.role + ')' : '') : (u.group ? '' : '<span class="text-slate-500">-</span>')) + '</td>' +
+          '<td class="whitespace-nowrap">' + ledgerTimeCell(u) + '</td>' +
+          '<td class="text-right"><button onclick="closeMasterLedgerModal(); openEdit(\'' + u.id + '\')" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] border border-slate-700 transition">Edit</button></td>' +
+        '</tr>';
+      }).join("") + '</table>';
+  }
+
+  // Keep dropdown populated
+  populateUnitLabDropdown();
+}
+
+function setLabTab(lab){
+  window.activeLabFilter = lab;
+  renderDashboard();
+}
+
+function handleStatusFilter(status){
+  window.activeStatusFilter = status;
+  renderDashboard();
+}
+
+function handleSearch(){
+  window.searchQuery = document.getElementById("searchInput").value;
+  renderDashboard();
+}
+
+function copyToClipboard(text, e){
+  if(e) e.stopPropagation();
+  if(!text) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){
+      showToast("Copied S/N: " + text);
+    }).catch(function(){});
+  } else {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showToast("Copied S/N: " + text);
+  }
+}
+
+function showToast(msg){
+  var toast = document.getElementById("appToast");
+  if(!toast){
+    toast = document.createElement("div");
+    toast.id = "appToast";
+    toast.className = "fixed bottom-5 right-5 z-[200] bg-indigo-600 text-white px-3.5 py-2 rounded-lg text-xs font-medium shadow-lg transition-opacity duration-300 pointer-events-none opacity-0";
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.remove("opacity-0");
+  toast.classList.add("opacity-100");
+  clearTimeout(window._toastTimeout);
+  window._toastTimeout = setTimeout(function(){
+    toast.classList.remove("opacity-100");
+    toast.classList.add("opacity-0");
+  }, 2000);
+}
+
+function openEditForSerial(id){
+  openEdit(id);
+  setTimeout(function(){
+    var input = document.getElementById("unitSerial");
+    if(input){ input.focus(); input.select(); }
+  }, 100);
+}
+
+function openCheckout(id){
+  var u = window.units.find(function(x){ return x.id === id; });
+  if(!u) return;
+  var sn = (u.serialNumber || u.serial || "").trim();
+  var snHtml = sn ? ' &bull; <span class="font-mono text-indigo-300 bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20 text-[11px]">S/N: ' + sn + '</span>' : '';
+  document.getElementById("checkoutUnitCode").innerHTML = '<span class="font-bold text-white text-sm">' + u.code + '</span> <span class="text-slate-400">(' + u.lab + ')</span>' + snHtml;
+  document.getElementById("checkoutModal").dataset.unitId = id;
+  populateRoleSelects();
+  document.getElementById("checkoutModal").classList.remove("hidden");
+}
+
+function closeCheckoutModal(){
+  document.getElementById("checkoutModal").classList.add("hidden");
+}
+
+function handleCheckoutSubmit(){
+  var id = document.getElementById("checkoutModal").dataset.unitId;
+  var user = document.getElementById("checkoutUser").value.trim();
+  var role = document.getElementById("checkoutRole").value;
+  if(!user){ alert("Please enter assignee name"); return; }
+  var u = window.units.find(function(x){ return x.id === id; });
+  if(!u) return;
+  clearGroupFields(u);
+  u.user = user;
+  u.role = role;
+  u.status = "IN_USE";
+  u.checkedOutAt = new Date().toISOString();
+  saveUnitToCloud(u).then(function(){
+    document.getElementById("checkoutUser").value = "";
+    closeCheckoutModal();
+    logCheckout([u]);
+    writeLog({ type: "CHECKOUT", code: u.code, serial: u.serialNumber || u.serial || "", person: user, role: role, lab: u.lab, unitId: u.id });
+  }).catch(function(err){ alert("Could not check out: " + err.message); });
+}
+
+function returnUnit(id){
+  openReturnModal(id);
+}
+
+function quickSetAvailable(id){
+  var u = window.units.find(function(x){ return x.id === id; });
+  if(!u) return;
+  var prevStatus = u.status;
+  u.status = "AVAILABLE";
+  u.user = "";
+  u.role = "";
+  clearGroupFields(u);
+  u.returnedAt = new Date().toISOString();
+  var hadIssue = DOWN_STATUSES.indexOf(prevStatus) !== -1;
+  if(hadIssue) delete u.issueNote;
+  saveUnitToCloud(u).then(function(){
+    if(hadIssue) logIncident(u, "RESOLVED", "Marked available (was " + (INCIDENT_LABELS[prevStatus] || prevStatus) + ")");
+  });
+}
+
+function handleUnitModalStatusChange(val){
+  if(val === "AVAILABLE"){
+    var userField = document.getElementById("unitUser");
+    var roleField = document.getElementById("unitRole");
+    if(userField) userField.value = "";
+    if(roleField) roleField.value = "";
+  }
+}
+
+function populateUnitLabDropdown(selectedLab){
+  var select = document.getElementById("unitLab");
+  if(!select) return;
+  var labs = getLabsList();
+  var currentVal = selectedLab || select.value || (window.activeLabFilter !== "ALL" ? window.activeLabFilter : labs[0]);
+  select.innerHTML = labs.map(function(l){
+    return '<option value="' + l + '"' + (l === currentVal ? " selected" : "") + '>' + l + '</option>';
+  }).join("");
+}
+
+function openAddUnitModal(){
+  document.getElementById("unitModalTitle").textContent = "Add New Unit";
+  document.getElementById("editUnitId").value = "";
+  document.getElementById("unitCode").value = "";
+  document.getElementById("unitSerial").value = "";
+  populateUnitLabDropdown(window.activeLabFilter !== "ALL" ? window.activeLabFilter : null);
+  populateBrandSelects();
+  populateRoleSelects();
+  setSelectValue("unitBrand", window.appSettings.brands.includes("HP") ? "HP" : (window.appSettings.brands[0] || ""));
+  document.getElementById("unitSpecs").value = "14 inch";
+  document.getElementById("unitStatus").value = "AVAILABLE";
+  document.getElementById("unitUser").value = "";
+  setSelectValue("unitRole", "");
+  document.getElementById("unitCondition").value = "Good";
+  document.getElementById("unitIssueNote").value = "";
+  document.getElementById("unitIssueNote").placeholder = "Damage / repair note (logged to the damage & maintenance log)";
+  setUnitPhotoPreview(null);
+  document.getElementById("deleteUnitBtn").classList.add("hidden");
+  document.getElementById("unitModal").classList.remove("hidden");
+}
+
+function openEdit(id){
+  var u = window.units.find(function(x){ return x.id === id; });
+  if(!u) return;
+  document.getElementById("unitModalTitle").textContent = "Edit Unit: " + u.code;
+  document.getElementById("editUnitId").value = u.id;
+  document.getElementById("unitCode").value = u.code;
+  document.getElementById("unitSerial").value = u.serialNumber || u.serial || "";
+  populateUnitLabDropdown(u.lab);
+  populateBrandSelects();
+  populateRoleSelects();
+  setSelectValue("unitBrand", u.brand || "");
+  document.getElementById("unitSpecs").value = u.specs || "";
+  document.getElementById("unitStatus").value = u.status || "AVAILABLE";
+  document.getElementById("unitUser").value = u.user || "";
+  setSelectValue("unitRole", u.role || "");
+  document.getElementById("unitCondition").value = u.condition || "";
+  document.getElementById("unitIssueNote").value = "";
+  document.getElementById("unitIssueNote").placeholder = u.issueNote ? "Current issue: " + u.issueNote + " - add a new note to log an update" : "Damage / repair note (logged to the damage & maintenance log)";
+  setUnitPhotoPreview(u);
+  document.getElementById("deleteUnitBtn").classList.remove("hidden");
+  document.getElementById("unitModal").classList.remove("hidden");
+}
+
+function closeUnitModal(){
+  document.getElementById("unitModal").classList.add("hidden");
+}
+
+function handleUnitFormSubmit(){
+  var id = document.getElementById("editUnitId").value || document.getElementById("unitCode").value.trim();
+  var code = document.getElementById("unitCode").value.trim();
+  if(!code){ alert("Please enter unit code"); return; }
+  var serialNumber = document.getElementById("unitSerial").value.trim();
+  var status = document.getElementById("unitStatus").value;
+  var user = document.getElementById("unitUser").value.trim();
+  var role = document.getElementById("unitRole").value;
+  var condition = document.getElementById("unitCondition").value;
+  var issueNote = document.getElementById("unitIssueNote").value.trim();
+
+  if(status === "AVAILABLE"){
+    user = "";
+    role = "";
+  }
+
+  var obj = {
+    id: id || code,
+    code: code,
+    serialNumber: serialNumber,
+    lab: document.getElementById("unitLab").value,
+    brand: document.getElementById("unitBrand").value,
+    specs: document.getElementById("unitSpecs").value,
+    status: status,
+    user: user,
+    role: role
+  };
+
+  var existing = window.units.find(function(x){ return x.id === obj.id; });
+  // Keep group membership while the unit stays checked out to the group
+  if(existing && existing.group && status === "IN_USE"){
+    obj.group = existing.group;
+    obj.groupId = existing.groupId || "";
+  }
+
+  // Log times: keep the original checkout time while in use, stamp new checkouts and returns
+  var nowIso = new Date().toISOString();
+  var wasInUse = existing && existing.status === "IN_USE";
+  if(status === "IN_USE"){
+    obj.checkedOutAt = (wasInUse && existing.checkedOutAt) || nowIso;
+  }
+  if(wasInUse && status !== "IN_USE"){
+    obj.returnedAt = nowIso;
+  } else if(existing && existing.returnedAt){
+    obj.returnedAt = existing.returnedAt;
+  }
+
+  // Condition, photo and current issue
+  var prevCondition = existing ? (existing.condition || "") : "";
+  if(condition){
+    obj.condition = condition;
+    obj.conditionAt = condition !== prevCondition ? nowIso : ((existing && existing.conditionAt) || nowIso);
+  }
+  if(existing && existing.photoKey){ obj.photoKey = existing.photoKey; obj.photoAt = existing.photoAt || ""; }
+
+  var prevStatus = existing ? existing.status : "";
+  var wasDown = DOWN_STATUSES.indexOf(prevStatus) !== -1;
+  var isDown = DOWN_STATUSES.indexOf(status) !== -1;
+  var resolved = !!(existing && wasDown && !isDown);
+  var incident = null;
+  if(condition === "Damaged" && prevCondition !== "Damaged") incident = "DAMAGED";
+  else if(isDown && status !== prevStatus) incident = status;
+  else if(issueNote && !resolved) incident = "NOTE";
+
+  if(incident && incident !== "NOTE") obj.issueNote = issueNote || (existing && existing.issueNote) || "";
+  else if(incident === "NOTE") obj.issueNote = issueNote;
+  else if(!resolved && existing && existing.issueNote && (isDown || condition === "Damaged")) obj.issueNote = existing.issueNote;
+  if(!obj.issueNote) delete obj.issueNote;
+
+  var borrower = (existing && (existing.user || existing.group)) || "";
+  var photo = window.pendingUnitPhoto;
+  var photoStep = photo ? uploadPhoto(photo, "unit").catch(function(err){ alert("The photo could not be saved: " + err.message); return ""; }) : Promise.resolve("");
+
+  photoStep.then(function(photoKey){
+    if(photoKey){ obj.photoKey = photoKey; obj.photoAt = nowIso; }
+    return saveUnitToCloud(obj).then(function(){
+      window.pendingUnitPhoto = null;
+      closeUnitModal();
+      if(status === "IN_USE") logCheckout([obj]);
+      if(wasInUse && status !== "IN_USE") logReturn([{ unitId: obj.id, condition: condition, note: issueNote }], nowIso);
+      if(resolved) logIncident(obj, "RESOLVED", (incident ? "" : issueNote) || ("Back in service (was " + (INCIDENT_LABELS[prevStatus] || prevStatus) + ")"), "", "");
+      if(incident){
+        var note = issueNote;
+        if(!note && incident === "DAMAGED") note = "Marked as damaged";
+        if(!note && incident !== "DAMAGED") note = "Status set to " + (INCIDENT_LABELS[incident] || incident);
+        if(incident === "DAMAGED" && isDown && status !== prevStatus) note += " - status " + (INCIDENT_LABELS[status] || status);
+        logIncident(obj, incident, note, photoKey, borrower);
+      }
+    });
+  }).catch(function(err){ alert("Could not save unit: " + err.message); });
+}
+
+function handleDeleteUnit(){
+  var id = document.getElementById("editUnitId").value;
+  if(confirm("Delete " + id + "?")){
+    deleteUnitFromCloud(id).then(function(){
+      closeUnitModal();
+    });
+  }
+}
+
+// ===== GROUP CHECKOUT =====
+window.groupSelection = {};
+
+function escHtml(str){
+  return String(str == null ? "" : str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function escJs(str){
+  return escHtml(String(str == null ? "" : str).replace(/\\/g,"\\\\").replace(/'/g,"\\'"));
+}
+
+function clearGroupFields(u){
+  delete u.group;
+  delete u.groupId;
+  delete u.checkedOutAt;
+  delete u.dueAt;
+}
+
+function getActiveGroups(){
+  var map = {};
+  (window.units || []).forEach(function(u){
+    if(u.status !== "IN_USE" || !u.group) return;
+    var key = u.groupId || ("name:" + u.group);
+    if(!map[key]){
+      map[key] = { id: key, name: u.group, leader: u.user || "", role: u.role || "", checkedOutAt: u.checkedOutAt || "", units: [] };
+    }
+    map[key].units.push(u);
+    if(u.checkedOutAt && (!map[key].checkedOutAt || u.checkedOutAt < map[key].checkedOutAt)) map[key].checkedOutAt = u.checkedOutAt;
+  });
+  return Object.values(map).sort(function(a,b){ return (b.checkedOutAt||"").localeCompare(a.checkedOutAt||""); });
+}
+
+function formatDateTime(iso){
+  if(!iso) return "";
+  var d = new Date(iso);
+  if(isNaN(d)) return "";
+  return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) + " " +
+    d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function ledgerTimeCell(u){
+  if(u.status === "IN_USE" && u.checkedOutAt){
+    return '<span class="text-blue-300 font-medium"><i class="fa-regular fa-clock text-[10px] mr-1"></i>Out ' + escHtml(formatDateTime(u.checkedOutAt)) + '</span>' +
+      '<span class="block text-[10px] text-slate-500">' + escHtml(formatSince(u.checkedOutAt)) + '</span>';
+  }
+  if(u.returnedAt){
+    return '<span class="text-slate-400"><i class="fa-solid fa-rotate-left text-[10px] mr-1"></i>Returned ' + escHtml(formatDateTime(u.returnedAt)) + '</span>';
+  }
+  return '<span class="text-slate-500">-</span>';
+}
+
+function formatSince(iso){
+  if(!iso) return "";
+  var d = new Date(iso);
+  if(isNaN(d)) return "";
+  var mins = Math.floor((Date.now() - d.getTime()) / 60000);
+  if(mins < 1) return "just now";
+  if(mins < 60) return mins + " min ago";
+  var hrs = Math.floor(mins / 60);
+  if(hrs < 24) return hrs + "h ago";
+  return d.toLocaleDateString();
+}
+
+function renderActiveGroups(){
+  var c = document.getElementById("activeGroupsContainer");
+  if(!c) return;
+  var groups = getActiveGroups();
+  if(groups.length === 0){ c.classList.add("hidden"); c.innerHTML = ""; return; }
+  c.classList.remove("hidden");
+  c.innerHTML = '<div class="bg-[#131b2e]/90 backdrop-blur-md p-4 rounded-xl border border-[#1e293b]">' +
+    '<div class="flex items-center justify-between mb-3">' +
+      '<h2 class="text-xs font-bold uppercase text-slate-400 flex items-center gap-2"><i class="fa-solid fa-users text-indigo-400"></i> Active Groups <span class="text-slate-500 font-normal normal-case">(' + groups.length + ')</span></h2>' +
+    '</div>' +
+    '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">' +
+    groups.map(function(g){
+      var codes = g.units.map(function(u){ return u.code; }).sort();
+      var codesShown = codes.slice(0, 8).join(", ") + (codes.length > 8 ? " +" + (codes.length - 8) + " more" : "");
+      var labs = []; g.units.forEach(function(u){ if(u.lab && labs.indexOf(u.lab) === -1) labs.push(u.lab); });
+      var gid = escJs(g.id);
+      return '<div class="bg-[#0b0f19] border border-indigo-500/25 rounded-lg p-3 flex flex-col gap-2">' +
+        '<div class="flex justify-between items-start gap-2">' +
+          '<div class="min-w-0">' +
+            '<p class="text-sm font-bold text-white truncate" title="' + escHtml(g.name) + '">' + escHtml(g.name) + '</p>' +
+            '<p class="text-[11px] text-slate-400 truncate">' + (g.leader && g.leader !== g.name ? escHtml(g.leader) + ' &bull; ' : '') + escHtml(g.role) + (g.checkedOutAt ? ' &bull; ' + formatSince(g.checkedOutAt) : '') + '</p>' +
+          '</div>' +
+          '<span class="text-2xl font-black text-indigo-300 leading-none">' + g.units.length + '</span>' +
+        '</div>' +
+        '<p class="text-[10px] text-slate-500 font-mono leading-snug" title="' + escHtml(codes.join(", ")) + '">' + escHtml(codesShown) + '</p>' +
+        '<p class="text-[10px] text-slate-500">' + escHtml(labs.join(", ")) + '</p>' +
+        '<div class="flex gap-1.5 mt-auto">' +
+          '<button onclick="filterByGroup(\'' + escJs(g.name) + '\')" class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded text-xs">View</button>' +
+          '<button onclick="openGroupCheckoutModal(\'' + gid + '\')" class="px-2 py-1.5 bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/30 text-blue-300 rounded text-xs" title="Add more devices to this group"><i class="fa-solid fa-plus text-[10px]"></i></button>' +
+          '<button onclick="returnGroup(\'' + gid + '\')" class="flex-1 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-300 rounded text-xs font-medium">Return All</button>' +
+        '</div>' +
+      '</div>';
+    }).join("") +
+    '</div></div>';
+}
+
+function filterByGroup(name){
+  var input = document.getElementById("searchInput");
+  if(input) input.value = name;
+  window.searchQuery = name;
+  window.activeLabFilter = "ALL";
+  window.activeStatusFilter = "ALL";
+  var sf = document.getElementById("statusFilter");
+  if(sf) sf.value = "ALL";
+  renderDashboard();
+  var grid = document.getElementById("unitGrid");
+  if(grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function openGroupCheckoutModal(existingGroupId){
+  window.groupSelection = {};
+  window.groupTargetId = "";
+  var nameEl = document.getElementById("groupName");
+  var leaderEl = document.getElementById("groupLeader");
+  var roleEl = document.getElementById("groupRole");
+  populateRoleSelects();
+  nameEl.value = ""; leaderEl.value = "";
+  setSelectValue("groupRole", window.appSettings.roles.includes("CLUB") ? "CLUB" : (window.appSettings.roles[0] || ""));
+
+  if(existingGroupId){
+    var g = getActiveGroups().find(function(x){ return x.id === existingGroupId; });
+    if(g){
+      window.groupTargetId = g.id;
+      nameEl.value = g.name;
+      leaderEl.value = g.leader && g.leader !== g.name ? g.leader : "";
+      if(g.role) setSelectValue("groupRole", g.role);
+    }
+  }
+
+  // Suggestions from active groups
+  document.getElementById("groupNameSuggestions").innerHTML = getActiveGroups().map(function(g){
+    return '<option value="' + escHtml(g.name) + '"></option>';
+  }).join("");
+
+  var labSel = document.getElementById("groupLabFilter");
+  var labs = getLabsList();
+  var preset = window.activeLabFilter !== "ALL" ? window.activeLabFilter : "ALL";
+  labSel.innerHTML = '<option value="ALL">All Labs</option>' + labs.map(function(l){
+    var free = window.units.filter(function(u){ return u.lab === l && u.status === "AVAILABLE"; }).length;
+    return '<option value="' + escHtml(l) + '"' + (l === preset ? " selected" : "") + '>' + escHtml(l) + ' (' + free + ' free)</option>';
+  }).join("");
+
+  renderGroupUnitPicker();
+  document.getElementById("groupModal").classList.remove("hidden");
+  setTimeout(function(){ (nameEl.value ? leaderEl : nameEl).focus(); }, 50);
+}
+
+function closeGroupCheckoutModal(){
+  document.getElementById("groupModal").classList.add("hidden");
+}
+
+function getGroupPickerUnits(){
+  var lab = document.getElementById("groupLabFilter").value;
+  return window.units.filter(function(u){
+    return u.status === "AVAILABLE" && (lab === "ALL" || u.lab === lab);
+  }).sort(function(a,b){
+    return (a.lab||"").localeCompare(b.lab||"") || a.code.localeCompare(b.code, undefined, { numeric: true });
+  });
+}
+
+function renderGroupUnitPicker(){
+  var picker = document.getElementById("groupUnitPicker");
+  var list = getGroupPickerUnits();
+  if(list.length === 0){
+    picker.innerHTML = '<div class="col-span-full text-center py-10 text-xs text-slate-500 border border-dashed border-slate-800 rounded-lg">No available devices in this lab.</div>';
+  } else {
+    picker.innerHTML = list.map(function(u){
+      var on = !!window.groupSelection[u.id];
+      return '<button type="button" onclick="toggleGroupUnit(\'' + escJs(u.id) + '\')" class="text-left px-2 py-1.5 rounded-lg border text-xs transition ' +
+        (on ? 'bg-blue-600/25 border-blue-500 text-white' : 'bg-[#0b0f19] border-slate-800 text-slate-300 hover:border-slate-600') + '">' +
+        '<span class="flex items-center gap-1.5"><i class="fa-' + (on ? 'solid fa-square-check text-blue-400' : 'regular fa-square text-slate-600') + '"></i><span class="font-bold truncate">' + escHtml(u.code) + '</span></span>' +
+        '<span class="block text-[10px] text-slate-500 truncate">' + escHtml(u.lab) + '</span>' +
+      '</button>';
+    }).join("");
+  }
+  updateGroupSelectedCount();
+}
+
+function updateGroupSelectedCount(){
+  document.getElementById("groupSelectedCount").textContent = Object.keys(window.groupSelection).length;
+}
+
+function toggleGroupUnit(id){
+  if(window.groupSelection[id]) delete window.groupSelection[id];
+  else window.groupSelection[id] = true;
+  renderGroupUnitPicker();
+}
+
+function groupSelectAllVisible(on){
+  getGroupPickerUnits().forEach(function(u){
+    if(on) window.groupSelection[u.id] = true;
+    else delete window.groupSelection[u.id];
+  });
+  renderGroupUnitPicker();
+}
+
+function groupQuickPick(){
+  var n = parseInt(document.getElementById("groupQuickCount").value, 10);
+  if(!n || n < 1) return;
+  var list = getGroupPickerUnits();
+  list.forEach(function(u){ delete window.groupSelection[u.id]; });
+  list.slice(0, n).forEach(function(u){ window.groupSelection[u.id] = true; });
+  if(list.length < n) showToast("Only " + list.length + " available in this selection");
+  renderGroupUnitPicker();
+}
+
+function handleGroupCheckoutSubmit(){
+  var name = document.getElementById("groupName").value.trim();
+  var leader = document.getElementById("groupLeader").value.trim();
+  var role = document.getElementById("groupRole").value;
+  var ids = Object.keys(window.groupSelection).filter(function(id){
+    var u = window.units.find(function(x){ return x.id === id; });
+    return u && u.status === "AVAILABLE";
+  });
+  if(!name){ alert("Please enter a group name"); return; }
+  if(ids.length === 0){ alert("Please select at least one available device"); return; }
+
+  // Merge into an existing active group with the same name, otherwise start a new one
+  var groupId = window.groupTargetId || "";
+  if(!groupId){
+    var match = getActiveGroups().find(function(g){ return g.name.toLowerCase() === name.toLowerCase(); });
+    if(match){ groupId = match.id; name = match.name; }
+  }
+  if(!groupId || groupId.indexOf("name:") === 0){
+    groupId = groupId || ("grp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  }
+
+  var now = new Date().toISOString();
+  var updates = {};
+  ids.forEach(function(id){
+    updates[id + "/dueAt"] = null;
+    updates[id + "/status"] = "IN_USE";
+    updates[id + "/user"] = leader || name;
+    updates[id + "/role"] = role;
+    updates[id + "/group"] = name;
+    updates[id + "/groupId"] = groupId;
+    updates[id + "/checkedOutAt"] = now;
+  });
+
+  var btn = document.getElementById("groupSubmitBtn");
+  btn.disabled = true;
+  unitsRef.update(updates).then(function(){
+    showToast(ids.length + " devices checked out to " + name);
+    closeGroupCheckoutModal();
+    ids.forEach(function(id){ var u = window.units.find(function(x){ return x.id === id; }); if(u) writeLog({ type: "GROUP_CHECKOUT", code: u.code, serial: u.serialNumber || u.serial || "", person: leader || name, role: role, group: name, lab: u.lab, unitId: id, groupId: groupId }); });
+    logCheckout(ids.map(function(id){
+      var u = window.units.find(function(x){ return x.id === id; }) || { id: id };
+      return Object.assign({}, u, { user: leader || name, role: role, group: name, checkedOutAt: now });
+    }));
+  }).catch(function(err){
+    alert("Could not check out group: " + err.message);
+  }).finally(function(){
+    btn.disabled = false;
+  });
+}
+
+function returnGroup(groupId){
+  var g = getActiveGroups().find(function(x){ return x.id === groupId; });
+  if(!g) return;
+  var now = new Date().toISOString();
+  if(!confirm("Return all " + g.units.length + " devices from \"" + g.name + "\"?")) return;
+  var updates = {};
+  g.units.forEach(function(u){
+    updates[u.id + "/status"] = "AVAILABLE";
+    updates[u.id + "/user"] = "";
+    updates[u.id + "/role"] = "";
+    updates[u.id + "/group"] = null;
+    updates[u.id + "/groupId"] = null;
+    updates[u.id + "/checkedOutAt"] = null;
+    updates[u.id + "/dueAt"] = null;
+    updates[u.id + "/returnedAt"] = now;
+  });
+  unitsRef.update(updates).then(function(){
+    showToast(g.units.length + " devices returned from " + g.name);
+    logReturn(g.units.map(function(u){ return { unitId: u.id, condition: "", note: "Group return: " + g.name }; }), now);
+    g.units.forEach(function(u){ writeLog({ type: "GROUP_RETURN", code: u.code, serial: u.serialNumber || u.serial || "", person: u.user || "", role: u.role || "", group: g.name, lab: u.lab, unitId: u.id, groupId: groupId }); });
+    if((window.searchQuery || "").toLowerCase() === g.name.toLowerCase()){
+      document.getElementById("searchInput").value = "";
+      window.searchQuery = "";
+      renderDashboard();
+    }
+  }).catch(function(err){
+    alert("Could not return group: " + err.message);
+  });
+}
+
+// ===== LAB MANAGEMENT =====
+
+function openAddLabModal(){
+  if(!isAdmin()){ alert("Only admins can add labs."); return; }
+  document.getElementById("newLabName").value = "";
+  document.getElementById("prepopulateUnitsCheck").checked = false;
+  document.getElementById("prepopulateFields").classList.add("hidden");
+  document.getElementById("newLabUnitCount").value = "20";
+  document.getElementById("newLabUnitPrefix").value = "";
+  document.getElementById("newLabBrand").value = "HP";
+  document.getElementById("newLabSpecs").value = "14 inch";
+  renderExistingLabsList();
+  document.getElementById("addLabModal").classList.remove("hidden");
+  setTimeout(function(){ document.getElementById("newLabName").focus(); }, 100);
+}
+
+function closeAddLabModal(){
+  document.getElementById("addLabModal").classList.add("hidden");
+}
+
+function togglePrepopulateFields(){
+  var check = document.getElementById("prepopulateUnitsCheck");
+  var fields = document.getElementById("prepopulateFields");
+  if(check.checked){
+    fields.classList.remove("hidden");
+    autoSuggestLabPrefix();
+  } else {
+    fields.classList.add("hidden");
+  }
+}
+
+function autoSuggestLabPrefix(){
+  var labName = document.getElementById("newLabName").value.trim();
+  var prefixInput = document.getElementById("newLabUnitPrefix");
+  if(!prefixInput) return;
+  if(!labName){ prefixInput.value = ""; return; }
+
+  var m = labName.match(/^(?:Lab\s*)?(\d+)/i);
+  if(m){
+    prefixInput.value = "L" + m[1] + "-";
+  } else if(/tablet/i.test(labName)){
+    var tabM = labName.match(/(\d+)/);
+    prefixInput.value = tabM ? "TAB" + tabM[1] + "-" : "TAB-";
+  } else {
+    var letters = labName.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    prefixInput.value = (letters.slice(0, 4) || "LAB") + "-";
+  }
+}
+
+function handleAddLabSubmit(){
+  var labName = document.getElementById("newLabName").value.trim();
+  if(!labName){ alert("Please enter a lab name"); return; }
+
+  var existing = getLabsList();
+  var duplicate = existing.find(function(l){ return l.toLowerCase() === labName.toLowerCase(); });
+  if(duplicate){
+    alert("A lab named '" + duplicate + "' already exists.");
+    return;
+  }
+
+  var btn = document.getElementById("submitLabBtn");
+  btn.disabled = true;
+  btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Saving...";
+
+  var prepopulate = document.getElementById("prepopulateUnitsCheck").checked;
+  var promises = [];
+
+  // 1. Save to Firebase Database under /labs
+  if(labsRef){
+    var cleanKey = labName.replace(/[.#$\[\]\/]/g, '_');
+    promises.push(labsRef.child(cleanKey).set({
+      name: labName,
+      createdAt: Date.now()
+    }));
+  }
+
+
+  if(!window.cloudLabs) window.cloudLabs = [];
+  if(!window.cloudLabs.includes(labName)) window.cloudLabs.push(labName);
+
+  // 3. Prepopulate initial units if user chose to
+  if(prepopulate && unitsRef){
+    var count = parseInt(document.getElementById("newLabUnitCount").value) || 0;
+    var prefix = document.getElementById("newLabUnitPrefix").value.trim();
+    if(!prefix) prefix = labName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) + "-";
+    var brand = document.getElementById("newLabBrand").value.trim() || "HP";
+    var specs = document.getElementById("newLabSpecs").value.trim() || "14 inch";
+
+    for(var i = 1; i <= count; i++){
+      var code = prefix + String(i).padStart(2, "0");
+      var unitObj = {
+        id: code,
+        code: code,
+        serialNumber: "",
+        lab: labName,
+        brand: brand,
+        specs: specs,
+        status: "AVAILABLE",
+        user: "",
+        role: ""
+      };
+      promises.push(unitsRef.child(code).set(unitObj));
+    }
+  }
+
+  Promise.all(promises).then(function(){
+    btn.disabled = false;
+    btn.innerHTML = "<i class='fa-solid fa-check'></i> Save Lab";
+    closeAddLabModal();
+    setLabTab(labName);
+    renderDashboard();
+  }).catch(function(err){
+    btn.disabled = false;
+    btn.innerHTML = "<i class='fa-solid fa-check'></i> Save Lab";
+    alert("Error creating lab: " + err.message);
+  });
+}
+
+function renderExistingLabsList(){
+  var container = document.getElementById("existingLabsList");
+  if(!container) return;
+  var labs = getLabsList();
+  container.innerHTML = labs.map(function(labName){
+    var count = window.units.filter(function(u){ return u.lab === labName; }).length;
+    var isDefault = DEFAULT_LABS.includes(labName);
+    var canDelete = !isDefault && count === 0;
+
+    return '<div class="flex items-center justify-between p-2 rounded-lg bg-[#0b0f19] border border-slate-800 text-xs">' +
+      '<div class="flex items-center gap-2">' +
+        '<span class="font-medium text-white">' + labName + '</span>' +
+        '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">' + count + ' units</span>' +
+        (isDefault ? '<span class="text-[10px] text-slate-500">(Default)</span>' : '') +
+      '</div>' +
+      (canDelete ?
+        '<button type="button" onclick="deleteLab(\'' + labName.replace(/'/g, "\\'") + '\')" class="text-red-400 hover:text-red-300 p-1 text-xs" title="Delete empty lab"><i class="fa-solid fa-trash-can"></i></button>' :
+        (count > 0 ? '<span class="text-[10px] text-slate-500">Active</span>' : '')
+      ) +
+    '</div>';
+  }).join("");
+}
+
+function deleteLab(labName){
+  var count = window.units.filter(function(u){ return u.lab === labName; }).length;
+  if(count > 0){
+    alert("Cannot delete '" + labName + "' because it has " + count + " assigned units.");
+    return;
+  }
+  if(!confirm("Are you sure you want to delete the lab '" + labName + "'?")) return;
+
+  var promises = [];
+  if(labsRef){
+    var cleanKey = labName.replace(/[.#$\[\]\/]/g, '_');
+    promises.push(labsRef.child(cleanKey).remove());
+  }
+
+  if(window.cloudLabs){
+    window.cloudLabs = window.cloudLabs.filter(function(l){ return l !== labName; });
+  }
+
+  Promise.all(promises).then(function(){
+    if(window.activeLabFilter === labName) window.activeLabFilter = "ALL";
+    renderExistingLabsList();
+    renderDashboard();
+  });
+}
+
+function openMasterLedgerModal(){ document.getElementById("masterLedgerModal").classList.remove("hidden"); }
+function closeMasterLedgerModal(){ document.getElementById("masterLedgerModal").classList.add("hidden"); }
+
+// ===== SETTINGS =====
+window.settingsTab = "general";
+window.settingsUnitSel = {};
+
+function labKey(name){ return String(name).replace(/[.#$\[\]\/]/g, '_'); }
+function unitKey(code){ return String(code).replace(/[.#$\[\]\/]/g, '_'); }
+
+// Set a select's value, adding the option if a legacy value isn't in the list
+function setSelectValue(id, val){
+  var sel = document.getElementById(id);
+  if(!sel) return;
+  val = val == null ? "" : String(val);
+  var exists = Array.prototype.some.call(sel.options, function(o){ return o.value === val; });
+  if(!exists && val){
+    var opt = document.createElement("option");
+    opt.value = val; opt.textContent = val;
+    sel.appendChild(opt);
+  }
+  sel.value = val;
+}
+
+function populateRoleSelects(){
+  var roles = window.appSettings.roles || [];
+  var opts = roles.map(function(r){ return '<option value="' + escHtml(r) + '">' + escHtml(r) + '</option>'; }).join("");
+  ["checkoutRole", "groupRole", "unitRole"].forEach(function(id){
+    var sel = document.getElementById(id);
+    if(!sel) return;
+    var cur = sel.value;
+    sel.innerHTML = (id === "unitRole" ? '<option value="">No Role / Unassigned</option>' : '') + opts;
+    if(cur) setSelectValue(id, cur);
+  });
+}
+
+function populateBrandSelects(){
+  var brands = window.appSettings.brands || [];
+  var opts = brands.map(function(b){ return '<option value="' + escHtml(b) + '">' + escHtml(b) + '</option>'; }).join("");
+  ["unitBrand", "bulkBrand"].forEach(function(id){
+    var sel = document.getElementById(id);
+    if(!sel) return;
+    var cur = sel.value;
+    sel.innerHTML = opts;
+    if(cur) setSelectValue(id, cur);
+  });
+}
+
+function saveSettingsList(field, list){
+  if(!settingsRef) return Promise.reject(new Error("Not connected"));
+  return settingsRef.child(field).set(list);
+}
+
+function openSettingsModal(tab){
+  if(!isAdmin()){ alert("Only admins can open Settings."); return; }
+  if(tab) window.settingsTab = tab;
+  window.settingsUnitSel = {};
+  document.getElementById("settingsModal").classList.remove("hidden");
+  setSettingsTab(window.settingsTab);
+}
+function closeSettingsModal(){
+  document.getElementById("settingsModal").classList.add("hidden");
+}
+function setSettingsTab(tab){
+  window.settingsTab = tab;
+  document.querySelectorAll("#settingsTabs .settings-tab").forEach(function(b){
+    var on = b.dataset.tab === tab;
+    b.className = "settings-tab px-3 py-2 text-xs font-semibold border-b-2 -mb-px transition " + (on ? "border-indigo-500 text-white" : "border-transparent text-slate-400 hover:text-slate-200");
+  });
+  document.querySelectorAll("#settingsModal .settings-panel").forEach(function(p){
+    p.classList.toggle("hidden", p.id !== "settingsPanel-" + tab);
+  });
+  if(tab === "general") fillBrandingForm();
+  renderSettings();
+}
+function refreshSettingsIfOpen(){
+  var m = document.getElementById("settingsModal");
+  if(m && !m.classList.contains("hidden")) renderSettings();
+  var lab = document.getElementById("addLabModal");
+  if(lab && !lab.classList.contains("hidden")) renderExistingLabsList();
+}
+function renderSettings(){
+  if(window.settingsTab === "general") return; // form is filled when the tab opens so typing isn't overwritten
+  if(window.settingsTab === "labs") renderSettingsLabs();
+  else if(window.settingsTab === "units") renderSettingsUnitsTab();
+  else if(window.settingsTab === "roles") renderSettingsList("roles");
+  else if(window.settingsTab === "brands") renderSettingsList("brands");
+  else if(window.settingsTab === "members") renderSettingsMembers();
+}
+
+// --- General (program & organization name) ---
+function fillBrandingForm(){
+  document.getElementById("settingsAppName").value = window.appSettings.appName || DEFAULT_APP_NAME;
+  document.getElementById("settingsOrgName").value = window.appSettings.orgName || "";
+  updateBrandingPreview();
+}
+function updateBrandingPreview(){
+  var a = document.getElementById("settingsAppName").value.trim();
+  var o = document.getElementById("settingsOrgName").value.trim();
+  document.getElementById("brandPreviewApp").textContent = a || DEFAULT_APP_NAME;
+  document.getElementById("brandPreviewOrg").textContent = o;
+}
+function saveBranding(){
+  var appName = document.getElementById("settingsAppName").value.trim();
+  var orgName = document.getElementById("settingsOrgName").value.trim();
+  if(!appName){ alert("Please enter a program name"); document.getElementById("settingsAppName").focus(); return; }
+  if(!settingsRef){ alert("Not connected"); return; }
+  var btn = document.getElementById("saveBrandingBtn");
+  btn.disabled = true;
+  settingsRef.update({ appName: appName, orgName: orgName }).then(function(){
+    showToast("Program name updated");
+  }).catch(function(err){
+    alert("Could not save: " + err.message);
+  }).finally(function(){ btn.disabled = false; });
+}
+function resetBranding(){
+  document.getElementById("settingsAppName").value = DEFAULT_APP_NAME;
+  document.getElementById("settingsOrgName").value = (window.currentOrg && window.currentOrg.name) || "";
+  updateBrandingPreview();
+}
+
+// --- Labs ---
+function renderSettingsLabs(){
+  var c = document.getElementById("settingsLabsList");
+  var labs = getLabsList();
+  if(labs.length === 0){ c.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">No labs yet.</p>'; return; }
+  c.innerHTML = labs.map(function(l){
+    var labUnits = window.units.filter(function(u){ return u.lab === l; });
+    var free = labUnits.filter(function(u){ return u.status === "AVAILABLE"; }).length;
+    var js = escJs(l);
+    return '<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[#0b0f19] border border-slate-800 text-xs">' +
+      '<i class="fa-solid fa-door-open text-indigo-400"></i>' +
+      '<span class="font-semibold text-white flex-1 min-w-[120px]">' + escHtml(l) + '</span>' +
+      '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">' + labUnits.length + ' units</span>' +
+      '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400">' + free + ' free</span>' +
+      '<button type="button" onclick="settingsViewLabUnits(\'' + js + '\')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-slate-200" title="Manage units in this lab"><i class="fa-solid fa-laptop"></i> Units</button>' +
+      '<button type="button" onclick="settingsRenameLab(\'' + js + '\')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-slate-200" title="Rename lab"><i class="fa-solid fa-pen"></i> Rename</button>' +
+      (labUnits.length === 0
+        ? '<button type="button" onclick="settingsDeleteLab(\'' + js + '\')" class="px-2 py-1 bg-red-600/20 hover:bg-red-600/30 border border-red-500/20 rounded text-red-400" title="Delete empty lab"><i class="fa-solid fa-trash-can"></i></button>'
+        : '<span class="px-2 py-1 text-slate-600" title="Move or delete its units first to delete this lab"><i class="fa-solid fa-lock"></i></span>') +
+    '</div>';
+  }).join("");
+}
+
+function labNameTaken(name, except){
+  return getLabsList().find(function(l){ return l.toLowerCase() === name.toLowerCase() && l !== except; });
+}
+
+function unhideLab(name){
+  var hidden = window.appSettings.hiddenLabs || [];
+  if(hidden.includes(name)) return saveSettingsList("hiddenLabs", hidden.filter(function(h){ return h !== name; }));
+  return Promise.resolve();
+}
+
+function settingsAddLab(){
+  var input = document.getElementById("settingsNewLab");
+  var name = input.value.trim();
+  if(!name){ input.focus(); return; }
+  var dup = labNameTaken(name);
+  if(dup){ alert("A lab named '" + dup + "' already exists."); return; }
+  Promise.all([
+    labsRef.child(labKey(name)).set({ name: name, createdAt: Date.now() }),
+    unhideLab(name)
+  ]).then(function(){
+    input.value = "";
+    showToast("Lab '" + name + "' added");
+  }).catch(function(err){ alert("Could not add lab: " + err.message); });
+}
+
+function removeLabEverywhere(name){
+  // Remove every /labs entry with this name (older entries may use a different key)
+  var promises = [labsRef.once("value").then(function(snap){
+    var updates = {};
+    snap.forEach(function(child){
+      var v = child.val();
+      var n = typeof v === "string" ? v : (v && v.name);
+      if(n === name) updates[child.key] = null;
+    });
+    return labsRef.update(updates);
+  })];
+  if(DEFAULT_LABS.includes(name)){
+    var hidden = (window.appSettings.hiddenLabs || []).slice();
+    if(!hidden.includes(name)) hidden.push(name);
+    promises.push(saveSettingsList("hiddenLabs", hidden));
+  }
+  window.cloudLabs = (window.cloudLabs || []).filter(function(l){ return l !== name; });
+  return Promise.all(promises);
+}
+
+function settingsRenameLab(oldName){
+  var newName = prompt("Rename lab '" + oldName + "' to:", oldName);
+  if(newName == null) return;
+  newName = newName.trim();
+  if(!newName || newName === oldName) return;
+  var dup = labNameTaken(newName, oldName);
+  if(dup){ alert("A lab named '" + dup + "' already exists."); return; }
+
+  var updates = {};
+  window.units.forEach(function(u){ if(u.lab === oldName) updates[u.id + "/lab"] = newName; });
+  var moved = Object.keys(updates).length;
+
+  labsRef.child(labKey(newName)).set({ name: newName, createdAt: Date.now() })
+    .then(function(){ return unhideLab(newName); })
+    .then(function(){ return moved ? unitsRef.update(updates) : null; })
+    .then(function(){ return removeLabEverywhere(oldName); })
+    .then(function(){
+      if(window.activeLabFilter === oldName) window.activeLabFilter = newName;
+      showToast("Renamed to '" + newName + "'" + (moved ? " (" + moved + " units moved)" : ""));
+      renderDashboard();
+      renderSettings();
+    }).catch(function(err){ alert("Could not rename lab: " + err.message); });
+}
+
+function settingsDeleteLab(name){
+  var count = window.units.filter(function(u){ return u.lab === name; }).length;
+  if(count > 0){ alert("Cannot delete '" + name + "' because it has " + count + " units."); return; }
+  if(!confirm("Delete the lab '" + name + "'?")) return;
+  removeLabEverywhere(name).then(function(){
+    if(window.activeLabFilter === name) window.activeLabFilter = "ALL";
+    showToast("Lab '" + name + "' deleted");
+    renderDashboard();
+    renderSettings();
+  }).catch(function(err){ alert("Could not delete lab: " + err.message); });
+}
+
+function settingsViewLabUnits(name){
+  window.settingsUnitLabPreset = name;
+  setSettingsTab("units");
+}
+
+// --- Units ---
+function renderSettingsUnitsTab(){
+  var labs = getLabsList();
+  var labOpts = labs.map(function(l){ return '<option value="' + escHtml(l) + '">' + escHtml(l) + '</option>'; }).join("");
+
+  var filter = document.getElementById("settingsUnitLabFilter");
+  var curFilter = window.settingsUnitLabPreset || filter.value || "ALL";
+  var preset = !!window.settingsUnitLabPreset;
+  window.settingsUnitLabPreset = null;
+  filter.innerHTML = '<option value="ALL">All Labs</option>' + labOpts;
+  filter.value = labs.includes(curFilter) ? curFilter : "ALL";
+
+  populateBrandSelects();
+
+  var bulkLab = document.getElementById("bulkLab");
+  var curBulk = bulkLab.value;
+  bulkLab.innerHTML = labOpts;
+  var nextBulk = preset ? filter.value : (labs.includes(curBulk) ? curBulk : (filter.value !== "ALL" ? filter.value : (labs[0] || "")));
+  bulkLab.value = nextBulk;
+  if(nextBulk !== curBulk) suggestBulkPrefix();
+
+  var move = document.getElementById("settingsMoveLab");
+  var curMove = move.value;
+  move.innerHTML = labOpts;
+  if(labs.includes(curMove)) move.value = curMove;
+
+  renderSettingsUnits();
+}
+
+function suggestBulkPrefix(){
+  var lab = document.getElementById("bulkLab").value || "";
+  var prefix = "";
+  // Reuse the prefix of existing units in this lab when possible
+  var sample = window.units.find(function(u){ return u.lab === lab && /\d+$/.test(u.code || ""); });
+  if(sample){
+    prefix = sample.code.replace(/\d+$/, "");
+  } else {
+    var m = lab.match(/^(?:Lab\s*)?(\d+)/i);
+    if(m) prefix = "L" + m[1] + "-";
+    else if(/tablet/i.test(lab)){ var t = lab.match(/(\d+)/); prefix = t ? "TAB" + t[1] + "-" : "TAB-"; }
+    else prefix = ((lab.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 4)) || "LAB") + "-";
+  }
+  document.getElementById("bulkPrefix").value = prefix;
+  // Start numbering after the highest existing number for this prefix
+  var max = 0;
+  window.units.forEach(function(u){
+    if((u.code || "").indexOf(prefix) === 0){
+      var n = parseInt(u.code.slice(prefix.length), 10);
+      if(!isNaN(n) && n > max) max = n;
+    }
+  });
+  document.getElementById("bulkStart").value = max + 1;
+  if(sample && sample.brand) setSelectValue("bulkBrand", sample.brand);
+  if(sample && sample.specs) document.getElementById("bulkSpecs").value = sample.specs;
+  updateBulkPreview();
+}
+
+function getBulkCodes(){
+  var prefix = document.getElementById("bulkPrefix").value.trim();
+  var start = parseInt(document.getElementById("bulkStart").value, 10) || 1;
+  var count = Math.min(200, Math.max(0, parseInt(document.getElementById("bulkCount").value, 10) || 0));
+  var codes = [];
+  for(var i = 0; i < count; i++) codes.push(prefix + String(start + i).padStart(2, "0"));
+  return codes;
+}
+
+function updateBulkPreview(){
+  var codes = getBulkCodes();
+  var el = document.getElementById("bulkPreview");
+  if(!codes.length){ el.textContent = ""; return; }
+  var existing = codes.filter(function(c){ return window.units.some(function(u){ return u.id === unitKey(c); }); }).length;
+  el.textContent = "Will create " + codes[0] + (codes.length > 1 ? " to " + codes[codes.length - 1] : "") +
+    " (" + (codes.length - existing) + " new" + (existing ? ", " + existing + " already exist and will be skipped" : "") + ")";
+}
+
+function settingsBulkAddUnits(){
+  var lab = document.getElementById("bulkLab").value;
+  if(!lab){ alert("Create a lab first"); return; }
+  var codes = getBulkCodes();
+  if(!codes.length){ alert("Enter how many units to create"); return; }
+  var brand = document.getElementById("bulkBrand").value;
+  var specs = document.getElementById("bulkSpecs").value.trim();
+  var updates = {};
+  codes.forEach(function(code){
+    var id = unitKey(code);
+    if(window.units.some(function(u){ return u.id === id; })) return;
+    updates[id] = { id: id, code: code, serialNumber: "", lab: lab, brand: brand, specs: specs, status: "AVAILABLE", user: "", role: "" };
+  });
+  var n = Object.keys(updates).length;
+  if(!n){ alert("All of those unit codes already exist."); return; }
+  var btn = document.getElementById("bulkAddBtn");
+  btn.disabled = true;
+  unitsRef.update(updates).then(function(){
+    showToast(n + " units added to " + lab);
+    suggestBulkPrefix();
+  }).catch(function(err){
+    alert("Could not create units: " + err.message);
+  }).finally(function(){ btn.disabled = false; });
+}
+
+function getSettingsFilteredUnits(){
+  var lab = document.getElementById("settingsUnitLabFilter").value || "ALL";
+  var q = (document.getElementById("settingsUnitSearch").value || "").toLowerCase().trim();
+  return window.units.filter(function(u){
+    if(lab !== "ALL" && u.lab !== lab) return false;
+    if(!q) return true;
+    return ((u.code||"") + " " + (u.serialNumber||u.serial||"") + " " + (u.brand||"") + " " + (u.specs||"") + " " + (u.lab||"") + " " + (u.status||"")).toLowerCase().includes(q);
+  }).sort(function(a,b){
+    return (a.lab||"").localeCompare(b.lab||"") || String(a.code||"").localeCompare(String(b.code||""), undefined, { numeric: true });
+  });
+}
+
+var statusBadgeClass = {
+  AVAILABLE: "bg-emerald-500/10 text-emerald-400",
+  IN_USE: "bg-blue-500/10 text-blue-400",
+  MAINTENANCE: "bg-amber-500/10 text-amber-400",
+  OUT_OF_SERVICE: "bg-slate-500/20 text-slate-300",
+  STOLEN: "bg-red-500/10 text-red-400"
+};
+
+function renderSettingsUnits(){
+  var list = getSettingsFilteredUnits();
+  Object.keys(window.settingsUnitSel).forEach(function(id){
+    if(!window.units.some(function(u){ return u.id === id; })) delete window.settingsUnitSel[id];
+  });
+  document.getElementById("settingsUnitCount").textContent = list.length + " units";
+  var body = document.getElementById("settingsUnitsBody");
+  if(!list.length){
+    body.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-500">No units match.</td></tr>';
+  } else {
+    body.innerHTML = list.map(function(u){
+      var id = escJs(u.id);
+      var on = !!window.settingsUnitSel[u.id];
+      return '<tr class="hover:bg-[#0b0f19]/60">' +
+        '<td class="p-2"><input type="checkbox" ' + (on ? 'checked ' : '') + 'onchange="settingsToggleUnit(\'' + id + '\', this.checked)"></td>' +
+        '<td class="p-2 font-bold text-white">' + escHtml(u.code) + '</td>' +
+        '<td class="p-2 font-mono text-slate-400">' + (escHtml(u.serialNumber || u.serial || "") || '<span class="text-slate-600">-</span>') + '</td>' +
+        '<td class="p-2 text-slate-300">' + escHtml(u.lab) + '</td>' +
+        '<td class="p-2 text-slate-400">' + escHtml(u.brand || "") + (u.specs ? ' <span class="text-slate-500">(' + escHtml(u.specs) + ')</span>' : '') + '</td>' +
+        '<td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] ' + (statusBadgeClass[u.status] || "bg-slate-800 text-slate-300") + '">' + escHtml((u.status || "").replace(/_/g, " ")) + '</span></td>' +
+        '<td class="p-2 text-right whitespace-nowrap">' +
+          '<button type="button" onclick="openEdit(\'' + id + '\')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-slate-200" title="Edit unit"><i class="fa-solid fa-pen"></i></button> ' +
+          '<button type="button" onclick="settingsDeleteUnit(\'' + id + '\')" class="px-2 py-1 bg-red-600/20 hover:bg-red-600/30 border border-red-500/20 rounded text-red-400" title="Delete unit"><i class="fa-solid fa-trash-can"></i></button>' +
+        '</td>' +
+      '</tr>';
+    }).join("");
+  }
+  var all = document.getElementById("settingsUnitSelectAll");
+  all.checked = list.length > 0 && list.every(function(u){ return window.settingsUnitSel[u.id]; });
+  document.getElementById("settingsUnitSelCount").textContent = Object.keys(window.settingsUnitSel).length;
+  updateBulkPreview();
+}
+
+function settingsToggleUnit(id, on){
+  if(on) window.settingsUnitSel[id] = true; else delete window.settingsUnitSel[id];
+  renderSettingsUnits();
+}
+function settingsToggleAllUnits(on){
+  getSettingsFilteredUnits().forEach(function(u){
+    if(on) window.settingsUnitSel[u.id] = true; else delete window.settingsUnitSel[u.id];
+  });
+  renderSettingsUnits();
+}
+
+function settingsDeleteUnit(id){
+  var u = window.units.find(function(x){ return x.id === id; });
+  if(!u) return;
+  if(!confirm("Delete unit " + u.code + "?" + (u.status === "IN_USE" ? "\nIt is currently checked out." : ""))) return;
+  deleteUnitFromCloud(id).then(function(){ showToast(u.code + " deleted"); });
+}
+
+function settingsMoveSelected(){
+  var ids = Object.keys(window.settingsUnitSel);
+  var lab = document.getElementById("settingsMoveLab").value;
+  if(!ids.length){ alert("Select units first"); return; }
+  if(!lab) return;
+  var updates = {};
+  ids.forEach(function(id){ updates[id + "/lab"] = lab; });
+  unitsRef.update(updates).then(function(){
+    window.settingsUnitSel = {};
+    showToast(ids.length + " units moved to " + lab);
+  }).catch(function(err){ alert("Could not move units: " + err.message); });
+}
+
+function settingsDeleteSelected(){
+  var ids = Object.keys(window.settingsUnitSel);
+  if(!ids.length){ alert("Select units first"); return; }
+  var inUse = ids.filter(function(id){ var u = window.units.find(function(x){ return x.id === id; }); return u && u.status === "IN_USE"; }).length;
+  if(!confirm("Delete " + ids.length + " selected units?" + (inUse ? "\n" + inUse + " of them are currently checked out." : "") + "\nThis cannot be undone.")) return;
+  var updates = {};
+  ids.forEach(function(id){ updates[id] = null; });
+  unitsRef.update(updates).then(function(){
+    window.settingsUnitSel = {};
+    showToast(ids.length + " units deleted");
+  }).catch(function(err){ alert("Could not delete units: " + err.message); });
+}
+
+// --- Roles & Brands (shared list editor) ---
+var settingsListMeta = {
+  roles: { label: "role", inputId: "settingsNewRole", listId: "settingsRolesList", unitField: "role", icon: "fa-id-badge" },
+  brands: { label: "brand", inputId: "settingsNewBrand", listId: "settingsBrandsList", unitField: "brand", icon: "fa-tag" }
+};
+
+function renderSettingsList(field){
+  var meta = settingsListMeta[field];
+  var items = window.appSettings[field] || [];
+  var c = document.getElementById(meta.listId);
+  if(!items.length){ c.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">No ' + meta.label + 's yet. Add one above.</p>'; return; }
+  c.innerHTML = items.map(function(item, idx){
+    var inUse = window.units.filter(function(u){ return u[meta.unitField] === item; }).length;
+    return '<div class="flex items-center gap-2 p-2.5 rounded-lg bg-[#0b0f19] border border-slate-800 text-xs">' +
+      '<i class="fa-solid ' + meta.icon + ' text-indigo-400"></i>' +
+      '<span class="font-semibold text-white flex-1">' + escHtml(item) + '</span>' +
+      '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">' + inUse + ' devices</span>' +
+      '<button type="button" onclick="settingsMoveItem(\'' + field + '\',' + idx + ',-1)" ' + (idx === 0 ? 'disabled ' : '') + 'class="px-1.5 py-1 text-slate-400 hover:text-white disabled:opacity-30" title="Move up"><i class="fa-solid fa-arrow-up"></i></button>' +
+      '<button type="button" onclick="settingsMoveItem(\'' + field + '\',' + idx + ',1)" ' + (idx === items.length - 1 ? 'disabled ' : '') + 'class="px-1.5 py-1 text-slate-400 hover:text-white disabled:opacity-30" title="Move down"><i class="fa-solid fa-arrow-down"></i></button>' +
+      '<button type="button" onclick="settingsRenameItem(\'' + field + '\',' + idx + ')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-slate-200" title="Rename"><i class="fa-solid fa-pen"></i> Rename</button>' +
+      '<button type="button" onclick="settingsDeleteItem(\'' + field + '\',' + idx + ')" class="px-2 py-1 bg-red-600/20 hover:bg-red-600/30 border border-red-500/20 rounded text-red-400" title="Delete"><i class="fa-solid fa-trash-can"></i></button>' +
+    '</div>';
+  }).join("");
+}
+
+function settingsAddItem(field){
+  var meta = settingsListMeta[field];
+  var input = document.getElementById(meta.inputId);
+  var val = input.value.trim();
+  if(!val){ input.focus(); return; }
+  var items = (window.appSettings[field] || []).slice();
+  var dup = items.find(function(x){ return x.toLowerCase() === val.toLowerCase(); });
+  if(dup){ alert("'" + dup + "' already exists."); return; }
+  items.push(val);
+  saveSettingsList(field, items).then(function(){
+    input.value = "";
+    showToast("Added " + meta.label + " '" + val + "'");
+  }).catch(function(err){ alert("Could not save: " + err.message); });
+}
+
+function settingsRenameItem(field, idx){
+  var meta = settingsListMeta[field];
+  var items = (window.appSettings[field] || []).slice();
+  var oldVal = items[idx];
+  if(oldVal == null) return;
+  var newVal = prompt("Rename " + meta.label + " '" + oldVal + "' to:", oldVal);
+  if(newVal == null) return;
+  newVal = newVal.trim();
+  if(!newVal || newVal === oldVal) return;
+  if(items.some(function(x, i){ return i !== idx && x.toLowerCase() === newVal.toLowerCase(); })){ alert("'" + newVal + "' already exists."); return; }
+  items[idx] = newVal;
+  var updates = {};
+  window.units.forEach(function(u){ if(u[meta.unitField] === oldVal) updates[u.id + "/" + meta.unitField] = newVal; });
+  var n = Object.keys(updates).length;
+  saveSettingsList(field, items)
+    .then(function(){ return n ? unitsRef.update(updates) : null; })
+    .then(function(){ showToast("Renamed to '" + newVal + "'" + (n ? " (" + n + " devices updated)" : "")); })
+    .catch(function(err){ alert("Could not rename: " + err.message); });
+}
+
+function settingsDeleteItem(field, idx){
+  var meta = settingsListMeta[field];
+  var items = (window.appSettings[field] || []).slice();
+  var val = items[idx];
+  if(val == null) return;
+  var inUse = window.units.filter(function(u){ return u[meta.unitField] === val; }).length;
+  if(!confirm("Remove " + meta.label + " '" + val + "' from the list?" + (inUse ? "\n" + inUse + " devices still use it and will keep their current value." : ""))) return;
+  items.splice(idx, 1);
+  saveSettingsList(field, items).then(function(){ showToast("Removed '" + val + "'"); })
+    .catch(function(err){ alert("Could not remove: " + err.message); });
+}
+
+function settingsMoveItem(field, idx, dir){
+  var items = (window.appSettings[field] || []).slice();
+  var j = idx + dir;
+  if(j < 0 || j >= items.length) return;
+  var t = items[idx]; items[idx] = items[j]; items[j] = t;
+  saveSettingsList(field, items).catch(function(err){ alert("Could not reorder: " + err.message); });
+}
+
+// ===== HISTORY API (loans, damage log, photos) =====
+// The live device state stays in Firebase; the history behind reports is kept in Netlify Database via /api.
+
+function apiFetch(path, opts){
+  opts = opts || {};
+  var user = auth.currentUser;
+  if(!user) return Promise.reject(new Error("Not signed in"));
+  return user.getIdToken().then(function(token){
+    var headers = Object.assign({ Authorization: "Bearer " + token }, opts.headers || {});
+    return fetch(path, Object.assign({}, opts, { headers: headers }));
+  }).then(function(res){
+    if(res.ok) return res;
+    return res.json().catch(function(){ return {}; }).then(function(b){
+      throw new Error(b.error || ("Request failed (" + res.status + ")"));
+    });
+  });
+}
+
+function apiPost(path, body){
+  return apiFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ orgId: window.currentOrg && window.currentOrg.id }, body))
+  }).then(function(r){ return r.json(); });
+}
+
+function apiGet(path, params){
+  var q = Object.assign({ orgId: window.currentOrg && window.currentOrg.id }, params || {});
+  var qs = Object.keys(q).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(q[k]); }).join("&");
+  return apiFetch(path + "?" + qs).then(function(r){ return r.json(); });
+}
+
+// History writes never block the main action; a failure is reported but the device update stands.
+function logHistory(path, body){
+  if(!window.currentOrg) return Promise.resolve();
+  return apiPost(path, body).catch(function(err){
+    console.warn("History not recorded:", err);
+    showToast("History not recorded: " + err.message);
+  });
+}
+
+function unitSerial(u){ return String(u.serialNumber || u.serial || "").trim(); }
+
+function loanItemFromUnit(u){
+  return {
+    unitId: u.id, unitCode: u.code || "", serialNumber: unitSerial(u), lab: u.lab || "",
+    borrower: u.user || u.group || "", role: u.role || "", groupName: u.group || "",
+    checkedOutAt: u.checkedOutAt || new Date().toISOString()
+  };
+}
+function logCheckout(list){ return logHistory("/api/loans/checkout", { items: list.map(loanItemFromUnit) }); }
+function logReturn(items, returnedAt){ return logHistory("/api/loans/return", { items: items, returnedAt: returnedAt }); }
+function logIncident(u, kind, note, photoKey, borrower){
+  return logHistory("/api/incidents", {
+    unitId: u.id, unitCode: u.code || "", serialNumber: unitSerial(u), lab: u.lab || "",
+    kind: kind, note: note || "", photoKey: photoKey || "", borrower: borrower || ""
+  });
+}
+
+// ----- Date helpers -----
+function pad2(n){ return (n < 10 ? "0" : "") + n; }
+function formatDate(iso){
+  if(!iso) return "";
+  var d = new Date(iso);
+  if(isNaN(d)) return "";
+  return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+}
+
+// ----- Photos -----
+window.photoUrlCache = {};
+function loadPhotoUrl(key){
+  if(!key) return Promise.resolve("");
+  if(!window.photoUrlCache[key]){
+    window.photoUrlCache[key] = apiFetch("/api/photos?key=" + encodeURIComponent(key))
+      .then(function(r){ return r.blob(); })
+      .then(function(b){ return URL.createObjectURL(b); })
+      .catch(function(err){ delete window.photoUrlCache[key]; throw err; });
+  }
+  return window.photoUrlCache[key];
+}
+
+function resizeImage(file, maxDim){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      var scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b){ b ? resolve(b) : reject(new Error("Could not process the photo")); }, "image/jpeg", 0.82);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("That file could not be read as an image")); };
+    img.src = url;
+  });
+}
+
+function uploadPhoto(blob, kind){
+  return apiFetch("/api/photos?orgId=" + encodeURIComponent(window.currentOrg.id) + "&kind=" + (kind || "unit"), {
+    method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob
+  }).then(function(r){ return r.json(); }).then(function(d){
+    window.photoUrlCache[d.key] = Promise.resolve(URL.createObjectURL(blob));
+    return d.key;
+  });
+}
+
+// Unit modal photo
+window.pendingUnitPhoto = null;
+function setUnitPhotoPreview(u){
+  var box = document.getElementById("unitPhotoPreview");
+  var info = document.getElementById("unitPhotoInfo");
+  var label = document.getElementById("unitPhotoBtnLabel");
+  document.getElementById("unitPhotoInput").value = "";
+  window.pendingUnitPhoto = null;
+  if(u && u.photoKey){
+    box.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    label.textContent = "Replace photo";
+    info.textContent = u.photoAt ? "Taken " + formatDateTime(u.photoAt) : "";
+    var key = u.photoKey;
+    loadPhotoUrl(key).then(function(url){
+      if(document.getElementById("editUnitId").value === u.id) box.innerHTML = '<img src="' + url + '" class="w-full h-full object-cover">';
+    }).catch(function(){ box.textContent = "Unavailable"; });
+  } else {
+    box.textContent = "No photo";
+    label.textContent = "Add photo";
+    info.textContent = "Take a photo of the unit's condition";
+  }
+}
+function handleUnitPhotoChosen(input){
+  var file = input.files && input.files[0];
+  if(!file) return;
+  var box = document.getElementById("unitPhotoPreview");
+  box.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  resizeImage(file, 1280).then(function(blob){
+    window.pendingUnitPhoto = blob;
+    box.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" class="w-full h-full object-cover">';
+    document.getElementById("unitPhotoInfo").textContent = "New photo - saved when you click Save Unit";
+  }).catch(function(err){ box.textContent = "No photo"; alert(err.message); });
+}
+
+// ----- Return modal -----
+window.returnState = null;
+function openReturnModal(id){
+  var u = window.units.find(function(x){ return x.id === id; });
+  if(!u) return;
+  window.returnState = { id: id, condition: "Good", photo: null };
+  var sn = unitSerial(u);
+  document.getElementById("returnUnitInfo").innerHTML = '<span class="font-bold text-white">' + escHtml(u.code) + '</span> (' + escHtml(u.lab) + ')' +
+    (sn ? ' &bull; <span class="font-mono">S/N ' + escHtml(sn) + '</span>' : '') +
+    (u.user ? '<br>Returned by <span class="text-white">' + escHtml(u.user) + '</span>' + (u.checkedOutAt ? ', out since ' + escHtml(formatDateTime(u.checkedOutAt)) : '') : '');
+  document.getElementById("returnNote").value = "";
+  document.getElementById("returnToMaintenance").checked = true;
+  document.getElementById("returnPhotoInput").value = "";
+  document.getElementById("returnPhotoLabel").textContent = "Add damage photo";
+  setReturnCondition("Good");
+  document.getElementById("returnModal").classList.remove("hidden");
+}
+function closeReturnModal(){ document.getElementById("returnModal").classList.add("hidden"); window.returnState = null; }
+function setReturnCondition(c){
+  if(!window.returnState) return;
+  window.returnState.condition = c;
+  document.querySelectorAll("#returnConditionGroup .ret-cond").forEach(function(b){ b.classList.toggle("active", b.dataset.cond === c); });
+  document.getElementById("returnDamageExtras").classList.toggle("hidden", c !== "Damaged");
+}
+function handleReturnPhotoChosen(input){
+  var file = input.files && input.files[0];
+  if(!file || !window.returnState) return;
+  var label = document.getElementById("returnPhotoLabel");
+  label.textContent = "Processing...";
+  resizeImage(file, 1280).then(function(blob){
+    if(window.returnState) window.returnState.photo = blob;
+    label.textContent = "Photo added - tap to replace";
+  }).catch(function(err){ label.textContent = "Add damage photo"; alert(err.message); });
+}
+function handleReturnSubmit(){
+  var st = window.returnState;
+  if(!st) return;
+  var u = window.units.find(function(x){ return x.id === st.id; });
+  if(!u){ closeReturnModal(); return; }
+  var cond = st.condition;
+  var note = document.getElementById("returnNote").value.trim();
+  var damaged = cond === "Damaged";
+  var toMaint = damaged && document.getElementById("returnToMaintenance").checked;
+  if(damaged && !note && !confirm("Record this damage without a note?")) return;
+  var borrower = u.user || u.group || "";
+  var prevPerson = u.user || "", prevRole = u.role || "", prevGroup = u.group || "";
+  var btn = document.getElementById("returnSubmitBtn");
+  btn.disabled = true; btn.textContent = "Saving...";
+
+  var photoStep = (damaged && st.photo) ? uploadPhoto(st.photo, "unit") : Promise.resolve("");
+  photoStep.catch(function(err){ showToast("Photo not saved: " + err.message); return ""; }).then(function(photoKey){
+    var now = new Date().toISOString();
+    clearGroupFields(u);
+    u.returnedAt = now;
+    u.user = "";
+    u.role = "";
+    u.status = toMaint ? "MAINTENANCE" : "AVAILABLE";
+    u.condition = cond;
+    u.conditionAt = now;
+    if(photoKey){ u.photoKey = photoKey; u.photoAt = now; }
+    if(damaged) u.issueNote = note || "Damaged on return";
+    return saveUnitToCloud(u).then(function(){
+      closeReturnModal();
+      showToast(u.code + " returned" + (toMaint ? " and sent to Maintenance" : ""));
+      logReturn([{ unitId: u.id, condition: cond, note: note }], now);
+      writeLog({ type: prevGroup ? "GROUP_RETURN" : "RETURN", code: u.code, serial: u.serialNumber || u.serial || "", person: prevPerson, role: prevRole, group: prevGroup, lab: u.lab, unitId: u.id, condition: cond || "", note: note || "" });
+      if(damaged) logIncident(u, "DAMAGED", (note || "Damaged on return") + (toMaint ? " - sent to maintenance" : ""), photoKey, borrower);
+    });
+  }).catch(function(err){
+    alert("Could not return device: " + err.message);
+  }).finally(function(){ btn.disabled = false; btn.textContent = "Confirm Return"; });
+}
+
+// ===== ACTIVITY LOGS + MONTHLY ACTIVITY REPORT =====
+function writeLog(entry){
+  if(!logsRef) return Promise.resolve(null);
+  var e = Object.assign({ at: new Date().toISOString(), by: (auth.currentUser && auth.currentUser.email) || "" }, entry || {});
+  Object.keys(e).forEach(function(k){ if(e[k] === undefined || e[k] === null) e[k] = ""; });
+  return logsRef.push(e).catch(function(err){ console.warn("Log not saved:", err); });
+}
+function logCsvCell(v){ v = v == null ? "" : String(v); return '"' + v.replace(/"/g, '""') + '"'; }
+function downloadLogCSV(filename, rows){
+  var blob = new Blob([rows.map(function(r){ return r.map(logCsvCell).join(","); }).join("\r\n")], { type: "text/csv" });
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+}
+function filteredLogs(){
+  var q = (document.getElementById("logsSearch").value || "").toLowerCase();
+  var type = document.getElementById("logsType").value;
+  var from = document.getElementById("logsFrom").value; var to = document.getElementById("logsTo").value;
+  return (window.activityLogs || []).filter(function(e){
+    if(type !== "ALL" && e.type !== type) return false;
+    if(from && String(e.at || "").slice(0,10) < from) return false;
+    if(to && String(e.at || "").slice(0,10) > to) return false;
+    if(q){ var hay = [e.code, e.serial, e.person, e.group, e.lab, e.type, e.by, e.condition, e.note].join(" ").toLowerCase(); if(hay.indexOf(q) === -1) return false; }
+    return true;
+  });
+}
+function openLogsModal(){ document.getElementById("logsModal").classList.remove("hidden"); renderLogs(); }
+function closeLogsModal(){ document.getElementById("logsModal").classList.add("hidden"); }
+function renderLogs(){
+  var list = filteredLogs();
+  var c = document.getElementById("logsContent");
+  if(!list.length){ c.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">' + ((window.activityLogs || []).length ? 'No entries match these filters.' : 'No logs yet. Checkouts and returns will appear here automatically.') + '</p>'; return; }
+  c.innerHTML = '<p class="text-[11px] text-slate-500 mb-2">' + list.length + ' entries</p><div class="overflow-x-auto"><table class="w-full text-xs"><tr class="text-slate-400 border-b border-slate-700"><th class="text-left py-2">Date / Time</th><th class="text-left py-2">Activity</th><th class="text-left py-2">Device</th><th class="text-left py-2">Person / Group</th><th class="text-left py-2">Lab</th><th class="text-left py-2">Condition</th><th class="text-left py-2">By</th></tr>' +
+    list.map(function(e){
+      var isOut = String(e.type || "").indexOf("CHECKOUT") !== -1;
+      var condCls = e.condition === "Damaged" ? "text-red-300" : (e.condition === "Fair" ? "text-amber-300" : "text-slate-400");
+      return '<tr class="border-b border-slate-800/50"><td class="py-1.5 text-slate-300 whitespace-nowrap">' + escHtml(formatDateTime(e.at)) + '</td>' +
+        '<td class="py-1.5"><span class="px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap ' + (isOut ? 'bg-blue-500/15 text-blue-300' : 'bg-emerald-500/15 text-emerald-300') + '">' + escHtml(String(e.type || "").replace(/_/g, " ")) + '</span></td>' +
+        '<td class="py-1.5"><span class="font-mono text-white">' + escHtml(e.code || "-") + '</span>' + (e.serial ? '<br><span class="text-[10px] text-slate-500 font-mono">S/N ' + escHtml(e.serial) + '</span>' : '') + '</td>' +
+        '<td class="py-1.5">' + escHtml(e.person || "") + (e.group ? ' <span class="text-slate-500">(' + escHtml(e.group) + ')</span>' : '') + '</td>' +
+        '<td class="py-1.5">' + escHtml(e.lab || "") + '</td>' +
+        '<td class="py-1.5 ' + condCls + '">' + escHtml(e.condition || "") + (e.note ? '<br><span class="text-[10px] text-slate-500">' + escHtml(e.note) + '</span>' : '') + '</td>' +
+        '<td class="py-1.5 text-slate-400">' + escHtml(e.by || "") + '</td></tr>';
+    }).join("") + '</table></div>';
+}
+function exportLogsCSV(){
+  var list = filteredLogs();
+  downloadLogCSV("activity-logs.csv", [["Date / Time","Activity","Device","Serial","Person","Group","Lab","Condition","Note","By"]].concat(list.map(function(e){ return [formatDateTime(e.at), e.type, e.code, e.serial, e.person, e.group, e.lab, e.condition, e.note, e.by]; })));
+}
+function monthLogs(month){ return (window.activityLogs || []).filter(function(e){ return String(e.at || "").slice(0,7) === month; }); }
+function openMonthlyReportModal(){
+  var m = document.getElementById("mrMonth");
+  if(!m.value){ var d = new Date(); m.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  document.getElementById("monthlyReportModal").classList.remove("hidden"); renderMonthlyReport();
+}
+function closeMonthlyReportModal(){ document.getElementById("monthlyReportModal").classList.add("hidden"); }
+function renderMonthlyReport(){
+  var month = document.getElementById("mrMonth").value;
+  var c = document.getElementById("monthlyReportContent");
+  if(!month){ c.innerHTML = '<p class="text-xs text-slate-500">Pick a month.</p>'; return; }
+  var logs = monthLogs(month);
+  var checkouts = logs.filter(function(e){ return e.type === "CHECKOUT" || e.type === "GROUP_CHECKOUT"; });
+  var returns = logs.filter(function(e){ return e.type === "RETURN" || e.type === "GROUP_RETURN"; });
+  var byLab = {}, byPerson = {}, byDay = {};
+  logs.forEach(function(e){ byLab[e.lab || "Unknown"] = (byLab[e.lab || "Unknown"] || 0) + 1; var p = e.person || e.group || "Unknown"; byPerson[p] = (byPerson[p] || 0) + 1; var d = String(e.at || "").slice(0,10); byDay[d] = (byDay[d] || 0) + 1; });
+  var top = function(obj, n){ return Object.keys(obj).map(function(k){ return [k, obj[k]]; }).sort(function(a,b){ return b[1] - a[1]; }).slice(0, n); };
+  var stillOut = (window.units || []).filter(function(u){ return u.status === "IN_USE" && String(u.checkedOutAt || "").slice(0,7) === month; }).length;
+  var label = new Date(month + "-02").toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  var card = function(title, val, sub){ return '<div class="bg-[#0b0f19] border border-slate-800 rounded-xl p-4"><p class="text-[11px] text-slate-400 uppercase tracking-wide">' + title + '</p><p class="text-2xl font-black text-white mt-1">' + val + '</p><p class="text-[11px] text-slate-500 mt-0.5">' + (sub || "") + '</p></div>'; };
+  var table = function(title, rows){ if(!rows.length) return ""; return '<div class="bg-[#0b0f19] border border-slate-800 rounded-xl p-4"><h4 class="text-xs font-bold text-white mb-2">' + title + '</h4><table class="w-full text-xs"><tr class="text-slate-500 border-b border-slate-800"><th class="text-left py-1">Name</th><th class="text-right py-1">Events</th></tr>' + rows.map(function(r){ return '<tr class="border-b border-slate-800/50"><td class="py-1.5">' + escHtml(r[0]) + '</td><td class="py-1.5 text-right font-bold">' + r[1] + '</td></tr>'; }).join("") + '</table></div>'; };
+  c.innerHTML = '<h4 class="font-bold text-white mb-3">' + escHtml(label) + '</h4>' +
+    '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">' + card("Total activity", logs.length, "Checkouts + returns") + card("Checkouts", checkouts.length, "Devices checked out") + card("Returns", returns.length, "Devices returned") + card("Still checked out", stillOut, "Checked out this month, not yet returned") + '</div>' +
+    '<div class="grid md:grid-cols-2 gap-3">' + table("Activity by lab", top(byLab, 10)) + table("Most active people / groups", top(byPerson, 10)) + '</div>' +
+    (logs.length ? '<div class="mt-3 bg-[#0b0f19] border border-slate-800 rounded-xl p-4"><h4 class="text-xs font-bold text-white mb-2">Daily activity</h4><p class="text-xs text-slate-400">' + Object.keys(byDay).sort().map(function(d){ return escHtml(d) + ": <b>" + byDay[d] + "</b>"; }).join(" &nbsp;&bull;&nbsp; ") + '</p></div>' : '<p class="text-xs text-slate-500 mt-3">No activity recorded in this month yet.</p>') +
+    '<p class="text-[11px] text-slate-500 mt-3">For damage and condition photos, use <b>Reports</b>.</p>';
+}
+function exportMonthlyReportCSV(){
+  var month = document.getElementById("mrMonth").value; if(!month) return;
+  downloadLogCSV("monthly-activity-" + month + ".csv", [["Month","Date / Time","Activity","Device","Serial","Person","Group","Lab","Condition","Note","By"]].concat(monthLogs(month).map(function(e){ return [month, formatDateTime(e.at), e.type, e.code, e.serial, e.person, e.group, e.lab, e.condition, e.note, e.by]; })));
+}
+function printMonthlyReport(){
+  document.body.classList.add("print-monthly");
+  var done = function(){ document.body.classList.remove("print-monthly"); window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  window.print();
+  setTimeout(done, 1000);
+}
+
+// ===== REPORTS =====
+window.reportData = null;
+var DOWN_STATUSES = ["MAINTENANCE", "OUT_OF_SERVICE", "STOLEN"];
+var INCIDENT_LABELS = { DAMAGED: "Damaged", MAINTENANCE: "Maintenance", OUT_OF_SERVICE: "Out of service", STOLEN: "Stolen", RESOLVED: "Back in service", NOTE: "Note" };
+
+function openReportModal(){
+  var m = document.getElementById("reportMonth");
+  if(!m.value){ var d = new Date(); m.value = d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+  var labSel = document.getElementById("reportLab");
+  var cur = labSel.value || "ALL";
+  labSel.innerHTML = '<option value="ALL">All labs</option>' + getLabsList().map(function(l){
+    return '<option value="' + escHtml(l) + '"' + (l === cur ? " selected" : "") + '>' + escHtml(l) + '</option>';
+  }).join("");
+  document.getElementById("reportModal").classList.remove("hidden");
+  loadReport();
+}
+function closeReportModal(){ document.getElementById("reportModal").classList.add("hidden"); }
+
+function reportRange(){
+  var v = document.getElementById("reportMonth").value || "";
+  var parts = v.split("-");
+  var y = parseInt(parts[0], 10), mo = parseInt(parts[1], 10) - 1;
+  if(isNaN(y) || isNaN(mo)){ var n = new Date(); y = n.getFullYear(); mo = n.getMonth(); }
+  var from = new Date(y, mo, 1), to = new Date(y, mo + 1, 1);
+  return { from: from, to: to, label: from.toLocaleDateString(undefined, { month: "long", year: "numeric" }) };
+}
+
+function loadReport(){
+  var paper = document.getElementById("reportPaper");
+  paper.innerHTML = '<p class="text-center text-slate-500 py-16"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading report...</p>';
+  var r = reportRange();
+  var token = {};
+  window.reportLoadToken = token;
+  Promise.all([
+    apiGet("/api/report", { from: r.from.toISOString(), to: r.to.toISOString() }),
+    apiGet("/api/incidents/latest")
+  ]).then(function(res){
+    if(window.reportLoadToken !== token) return;
+    window.reportData = { range: r, loans: res[0].loans || [], incidents: res[0].incidents || [], latest: res[1].latest || {} };
+    renderReport();
+  }).catch(function(err){
+    if(window.reportLoadToken !== token) return;
+    window.reportData = null;
+    paper.innerHTML = '<p class="text-center text-red-600 py-16">Could not load the report: ' + escHtml(err.message) + '</p>';
+  });
+}
+
+// Loans from the history plus devices currently out that have no recorded loan (checked out before history began).
+function reportLoans(data, lab){
+  var list = data.loans.map(function(l){
+    return { unitId: l.unitId, unitCode: l.unitCode, serialNumber: l.serialNumber, lab: l.lab, borrower: l.borrower, role: l.role,
+      groupName: l.groupName, checkedOutAt: l.checkedOutAt, returnedAt: l.returnedAt,
+      returnCondition: l.returnCondition, returnNote: l.returnNote };
+  });
+  var openIds = {};
+  list.forEach(function(l){ if(!l.returnedAt) openIds[l.unitId] = true; });
+  (window.units || []).forEach(function(u){
+    if(u.status !== "IN_USE" || openIds[u.id]) return;
+    var out = u.checkedOutAt ? new Date(u.checkedOutAt) : null;
+    if(out && out >= data.range.to) return;
+    list.push({ unitId: u.id, unitCode: u.code, serialNumber: unitSerial(u), lab: u.lab, borrower: u.user || u.group || "", role: u.role || "",
+      groupName: u.group || "", checkedOutAt: u.checkedOutAt || "", returnedAt: null, returnCondition: "", returnNote: "" });
+  });
+  // Current S/N and lab win, since units can be edited after the loan was recorded.
+  list.forEach(function(l){
+    var u = (window.units || []).find(function(x){ return x.id === l.unitId; });
+    if(u){ l.serialNumber = unitSerial(u) || l.serialNumber; l.lab = u.lab || l.lab; l.unitCode = u.code || l.unitCode; }
+  });
+  return list.filter(function(l){ return lab === "ALL" || l.lab === lab; });
+}
+
+function loanStatus(l){
+  if(l.returnedAt) return { cls: "rp-ok", text: "Returned" };
+  return { cls: "rp-info", text: "Still out" };
+}
+
+function conditionTag(c){
+  if(!c) return '<span class="rp-muted">-</span>';
+  var cls = c === "Good" ? "rp-ok" : (c === "Damaged" ? "rp-bad" : "rp-warn");
+  return '<span class="rp-tag ' + cls + '">' + escHtml(c === "Fair" ? "Minor wear" : c) + '</span>';
+}
+
+function statusTag(s){
+  var map = { AVAILABLE: ["rp-ok", "Available"], IN_USE: ["rp-info", "In use"], MAINTENANCE: ["rp-warn", "Maintenance"], OUT_OF_SERVICE: ["rp-warn", "Out of service"], STOLEN: ["rp-bad", "Stolen"] };
+  var m = map[s] || ["rp-neutral", s || "-"];
+  return '<span class="rp-tag ' + m[0] + '">' + escHtml(m[1]) + '</span>';
+}
+
+function photoCell(key, withPhotos){
+  if(!withPhotos) return key ? '<span class="rp-muted">On file</span>' : '<span class="rp-muted">-</span>';
+  if(!key) return '<span class="rp-muted">No photo</span>';
+  return '<img class="rp-photo" data-photo-key="' + escHtml(key) + '" alt="Condition photo">';
+}
+
+function deviceCell(code, sn, lab){
+  return '<b>' + escHtml(code || "-") + '</b>' + (lab ? ' <span class="rp-muted">' + escHtml(lab) + '</span>' : '') +
+    '<br><span class="rp-mono">' + (sn ? 'S/N ' + escHtml(sn) : '<span class="rp-bad rp-tag">No S/N</span>') + '</span>';
+}
+
+function emptyRow(cols, text){ return '<tr><td colspan="' + cols + '" class="rp-muted" style="text-align:center;padding:14px">' + text + '</td></tr>'; }
+
+function renderReport(){
+  var data = window.reportData;
+  var paper = document.getElementById("reportPaper");
+  if(!data){ return; }
+  var lab = document.getElementById("reportLab").value || "ALL";
+  var withPhotos = document.getElementById("reportPhotos").checked;
+  var from = data.range.from, to = data.range.to;
+  var inLab = function(x){ return lab === "ALL" || x.lab === lab; };
+
+  var allLoans = reportLoans(data, lab);
+  var outInMonth = allLoans.filter(function(l){ var d = l.checkedOutAt ? new Date(l.checkedOutAt) : null; return d && d >= from && d < to; });
+  var borrowers = {};
+  allLoans.forEach(function(l){ if(l.borrower) borrowers[l.borrower.toLowerCase()] = true; });
+  var units = (window.units || []).filter(inLab).slice().sort(function(a, b){
+    return (a.lab || "").localeCompare(b.lab || "") || String(a.code).localeCompare(String(b.code), undefined, { numeric: true });
+  });
+  var downNow = units.filter(function(u){ return DOWN_STATUSES.indexOf(u.status) !== -1; });
+  var incidents = data.incidents.filter(function(i){
+    var u = (window.units || []).find(function(x){ return x.id === i.unitId; });
+    return lab === "ALL" || (u ? u.lab : i.lab) === lab;
+  });
+  var damageCount = incidents.filter(function(i){ return i.kind === "DAMAGED"; }).length;
+  var orgName = (window.currentOrg && window.currentOrg.name) || (window.appSettings && window.appSettings.orgName) || "";
+
+  var h = '';
+  h += '<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap">' +
+    '<div><p class="rp-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700">' + escHtml(orgName || (window.appSettings && window.appSettings.appName) || "") + '</p>' +
+    '<h1>Monthly Device Report</h1>' +
+    '<p style="font-size:14px;font-weight:600">' + escHtml(data.range.label) + (lab !== "ALL" ? ' &middot; ' + escHtml(lab) : ' &middot; All labs') + '</p></div>' +
+    '<div class="rp-muted" style="text-align:right;font-size:11px">Generated ' + escHtml(formatDateTime(new Date().toISOString())) +
+    (auth.currentUser ? '<br>by ' + escHtml(auth.currentUser.email || "") : '') + '<br>' + units.length + ' devices on register</div></div>';
+
+  h += '<div class="rp-stats">' +
+    stat(outInMonth.length, "Checkouts") + stat(Object.keys(borrowers).length, "Borrowers") +
+    stat(damageCount, "Damage reports", damageCount ? "#b45309" : "") + stat(downNow.length, "Out of action", downNow.length ? "#b45309" : "") +
+  '</div>';
+  function stat(n, label, color){ return '<div class="rp-stat"><b' + (color ? ' style="color:' + color + '"' : '') + '>' + n + '</b><span>' + label + '</span></div>'; }
+
+  // 1. Who had what
+  var sorted = allLoans.slice().sort(function(a, b){
+    return (a.borrower || "").toLowerCase().localeCompare((b.borrower || "").toLowerCase()) || String(a.checkedOutAt).localeCompare(String(b.checkedOutAt));
+  });
+  h += '<h2>1. Who had what</h2>';
+  h += '<table><thead><tr><th>Borrower</th><th>Device</th><th>Out</th><th>Returned</th><th>Condition</th><th>Status</th></tr></thead><tbody>' +
+    (sorted.length ? sorted.map(function(l){
+      var s = loanStatus(l);
+      return '<tr><td><b>' + escHtml(l.borrower || "-") + '</b>' +
+          (l.role || l.groupName ? '<br><span class="rp-muted">' + escHtml([l.groupName && l.groupName !== l.borrower ? l.groupName : "", l.role].filter(Boolean).join(" · ")) + '</span>' : '') + '</td>' +
+        '<td>' + deviceCell(l.unitCode, l.serialNumber, lab === "ALL" ? l.lab : "") + '</td>' +
+        '<td>' + escHtml(formatDateTime(l.checkedOutAt)) + '</td>' +
+        '<td>' + (l.returnedAt ? escHtml(formatDateTime(l.returnedAt)) : '<span class="rp-muted">-</span>') + '</td>' +
+        '<td>' + conditionTag(l.returnCondition) + (l.returnNote ? '<br><span class="rp-muted">' + escHtml(l.returnNote) + '</span>' : '') + '</td>' +
+        '<td><span class="rp-tag ' + s.cls + '">' + escHtml(s.text) + '</span></td></tr>';
+    }).join("") : emptyRow(6, "No devices were checked out in this period.")) + '</tbody></table>';
+
+  // 2. Damage & maintenance log
+  h += '<h2>2. Damage &amp; maintenance log</h2>';
+  h += '<table><thead><tr><th>Date</th><th>Device</th><th>Event</th><th>Details</th><th>Who had it</th><th>Logged by</th><th>Photo</th></tr></thead><tbody>' +
+    (incidents.length ? incidents.map(function(i){
+      var u = (window.units || []).find(function(x){ return x.id === i.unitId; });
+      var cls = i.kind === "DAMAGED" || i.kind === "STOLEN" ? "rp-bad" : (i.kind === "RESOLVED" ? "rp-ok" : (i.kind === "NOTE" ? "rp-neutral" : "rp-warn"));
+      return '<tr><td style="white-space:nowrap">' + escHtml(formatDateTime(i.createdAt)) + '</td>' +
+        '<td>' + deviceCell(u ? u.code : i.unitCode, (u && unitSerial(u)) || i.serialNumber, lab === "ALL" ? (u ? u.lab : i.lab) : "") + '</td>' +
+        '<td><span class="rp-tag ' + cls + '">' + escHtml(INCIDENT_LABELS[i.kind] || i.kind) + '</span></td>' +
+        '<td>' + (i.note ? escHtml(i.note) : '<span class="rp-muted">-</span>') + '</td>' +
+        '<td>' + (i.borrower ? escHtml(i.borrower) : '<span class="rp-muted">-</span>') + '</td>' +
+        '<td class="rp-muted">' + escHtml(i.reportedBy || "") + '</td>' +
+        '<td>' + photoCell(i.photoKey, withPhotos) + '</td></tr>';
+    }).join("") : emptyRow(7, "No damage or maintenance events recorded in this period.")) + '</tbody></table>';
+
+  // 3. Currently in maintenance / out of action
+  h += '<h2>3. Currently in maintenance / out of action</h2>';
+  h += '<table><thead><tr><th>Device</th><th>Brand / specs</th><th>Status</th><th>Since</th><th>Reason</th><th>Condition</th><th>Photo</th></tr></thead><tbody>' +
+    (downNow.length ? downNow.map(function(u){
+      var li = data.latest[u.id];
+      var since = li && li.kind !== "RESOLVED" ? li.createdAt : "";
+      var reason = u.issueNote || (li && li.kind !== "RESOLVED" ? li.note : "");
+      return '<tr><td>' + deviceCell(u.code, unitSerial(u), lab === "ALL" ? u.lab : "") + '</td>' +
+        '<td>' + escHtml([u.brand, u.specs].filter(Boolean).join(" · ")) + '</td>' +
+        '<td>' + statusTag(u.status) + '</td>' +
+        '<td>' + (since ? escHtml(formatDate(since)) : '<span class="rp-muted">-</span>') + '</td>' +
+        '<td>' + (reason ? escHtml(reason) : '<span class="rp-muted">-</span>') + '</td>' +
+        '<td>' + conditionTag(u.condition) + '</td>' +
+        '<td>' + photoCell(u.photoKey, withPhotos) + '</td></tr>';
+    }).join("") : emptyRow(7, "All devices are in service.")) + '</tbody></table>';
+
+  // 4. Device register
+  var noSn = units.filter(function(u){ return !unitSerial(u); }).length;
+  var noPhoto = units.filter(function(u){ return !u.photoKey; }).length;
+  h += '<h2>4. Device register &mdash; serial numbers &amp; condition</h2>';
+  if(noSn || noPhoto) h += '<p class="rp-muted" style="margin-bottom:6px">' + [noSn ? noSn + ' without a serial number' : '', noPhoto ? noPhoto + ' without a condition photo' : ''].filter(Boolean).join(' · ') + '</p>';
+  h += '<table><thead><tr><th>Device</th><th>Brand / specs</th><th>Status</th><th>Condition</th><th>Photo</th><th>Photo date</th></tr></thead><tbody>' +
+    (units.length ? units.map(function(u){
+      return '<tr><td>' + deviceCell(u.code, unitSerial(u), lab === "ALL" ? u.lab : "") + '</td>' +
+        '<td>' + escHtml([u.brand, u.specs].filter(Boolean).join(" · ")) + '</td>' +
+        '<td>' + statusTag(u.status) + (u.status === "IN_USE" && (u.user || u.group) ? '<br><span class="rp-muted">' + escHtml(u.user || u.group) + '</span>' : '') + '</td>' +
+        '<td>' + conditionTag(u.condition) + '</td>' +
+        '<td>' + photoCell(u.photoKey, withPhotos) + '</td>' +
+        '<td>' + (u.photoAt ? escHtml(formatDate(u.photoAt)) : '<span class="rp-muted">-</span>') + '</td></tr>';
+    }).join("") : emptyRow(6, "No devices.")) + '</tbody></table>';
+
+  h += '<div class="rp-sign"><div>Prepared by (name, signature, date)</div><div>Principal (signature, date)</div></div>';
+  paper.innerHTML = h;
+  hydrateReportPhotos();
+}
+
+// Loads report photos a few at a time; printing waits for them.
+function hydrateReportPhotos(){
+  var imgs = Array.prototype.slice.call(document.querySelectorAll("#reportPaper img[data-photo-key]"));
+  var i = 0;
+  function next(){
+    if(i >= imgs.length) return Promise.resolve();
+    var img = imgs[i++];
+    return loadPhotoUrl(img.getAttribute("data-photo-key")).then(function(url){
+      return new Promise(function(res){ img.onload = img.onerror = res; img.src = url; });
+    }).catch(function(){ img.alt = "Unavailable"; }).then(next);
+  }
+  var workers = [];
+  for(var w = 0; w < Math.min(6, imgs.length); w++) workers.push(next());
+  window.reportPhotosReady = Promise.all(workers);
+  return window.reportPhotosReady;
+}
+
+function printReport(){
+  if(!window.reportData){ alert("The report is still loading."); return; }
+  var btnWait = window.reportPhotosReady || Promise.resolve();
+  showToast("Preparing report...");
+  btnWait.then(function(){
+    var oldTitle = document.title;
+    var lab = document.getElementById("reportLab").value;
+    document.title = "Device report - " + window.reportData.range.label + (lab && lab !== "ALL" ? " - " + lab : "");
+    document.body.classList.add("print-report");
+    var done = function(){
+      document.body.classList.remove("print-report");
+      document.title = oldTitle;
+      window.removeEventListener("afterprint", done);
+    };
+    window.addEventListener("afterprint", done);
+    window.print();
+    setTimeout(done, 1000);
+  });
+}
+
+function csvCell(v){
+  var s = String(v == null ? "" : v);
+  if(/^[=+\-@]/.test(s)) s = "'" + s;
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadCsv(filename, rows){
+  var csv = "﻿" + rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function downloadReportCsv(which){
+  var data = window.reportData;
+  if(!data){ alert("The report is still loading."); return; }
+  var lab = document.getElementById("reportLab").value || "ALL";
+  var slug = document.getElementById("reportMonth").value + (lab !== "ALL" ? "-" + lab.replace(/[^A-Za-z0-9]+/g, "_") : "");
+  if(which === "loans"){
+    var rows = [["Borrower", "Role", "Group", "Device", "Serial number", "Lab", "Checked out", "Returned", "Condition on return", "Return note", "Status"]];
+    reportLoans(data, lab).forEach(function(l){
+      rows.push([l.borrower, l.role, l.groupName, l.unitCode, l.serialNumber, l.lab, formatDateTime(l.checkedOutAt), formatDateTime(l.returnedAt), l.returnCondition, l.returnNote, loanStatus(l).text]);
+    });
+    downloadCsv("loans-" + slug + ".csv", rows);
+  } else {
+    var rows2 = [["Date", "Device", "Serial number", "Lab", "Event", "Details", "Who had it", "Logged by", "Photo"]];
+    data.incidents.forEach(function(i){
+      var u = (window.units || []).find(function(x){ return x.id === i.unitId; });
+      var ilab = u ? u.lab : i.lab;
+      if(lab !== "ALL" && ilab !== lab) return;
+      rows2.push([formatDateTime(i.createdAt), u ? u.code : i.unitCode, (u && unitSerial(u)) || i.serialNumber, ilab, INCIDENT_LABELS[i.kind] || i.kind, i.note, i.borrower, i.reportedBy, i.photoKey ? "Yes" : ""]);
+    });
+    downloadCsv("damage-log-" + slug + ".csv", rows2);
+  }
+}
+
+["bulkPrefix", "bulkStart", "bulkCount"].forEach(function(id){
+  var el = document.getElementById(id);
+  if(el) el.addEventListener("input", updateBulkPreview);
+});
+document.addEventListener("keydown", function(e){
+  if(e.key !== "Escape") return;
+  var m = document.getElementById("settingsModal");
+  var others = ["unitModal", "addLabModal", "checkoutModal", "groupModal", "masterLedgerModal", "returnModal", "reportModal", "logsModal", "monthlyReportModal"].some(function(id){
+    var el = document.getElementById(id); return el && !el.classList.contains("hidden");
+  });
+  if(m && !m.classList.contains("hidden") && !others) closeSettingsModal();
+});
+populateRoleSelects();
+populateBrandSelects();
+</script>
+</body></html>
